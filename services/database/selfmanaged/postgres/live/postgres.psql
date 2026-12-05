@@ -1,0 +1,48 @@
+CREATE USER XXXXDB_UXXXX WITH ENCRYPTED PASSWORD 'XXXXDB_PXXXX';
+DROP DATABASE IF EXISTS XXXXDB_NXXXX; 
+CREATE DATABASE XXXXDB_NXXXX WITH OWNER XXXXDB_UXXXX ENCODING 'UTF8' LC_COLLATE = 'C.UTF-8' LC_CTYPE = 'C.UTF-8' TEMPLATE template0;
+GRANT ALL PRIVILEGES on DATABASE XXXXDB_NXXXX to XXXXDB_UXXXX;
+ALTER USER XXXXDB_UXXXX CREATEDB;
+ALTER ROLE postgres NOLOGIN;
+
+
+DROP DATABASE IF EXISTS adt_ops; 
+CREATE DATABASE adt_ops WITH OWNER XXXXDB_UXXXX ENCODING 'UTF8' LC_COLLATE = 'C.UTF-8' LC_CTYPE = 'C.UTF-8' TEMPLATE template0;
+GRANT ALL PRIVILEGES on DATABASE adt_ops to XXXXDB_UXXXX;
+
+
+\c adt_ops
+
+CREATE TABLE IF NOT EXISTS adt_task_locks (
+    task_name   VARCHAR(255) PRIMARY KEY,
+    locked_by   VARCHAR(255) NOT NULL,
+    acquired_at BIGINT NOT NULL,
+    expires_at  BIGINT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_adt_task_locks_expires_at ON adt_task_locks (expires_at);
+
+CREATE TABLE IF NOT EXISTS adt_ops.adt_filesystem_delta_index (
+    id BIGSERIAL PRIMARY KEY,
+    bucket_type VARCHAR(64) NOT NULL,
+    source_node VARCHAR(128) NOT NULL,
+    op_type VARCHAR(8) NOT NULL,
+    s3_key VARCHAR(255) NOT NULL,
+    sha256 VARCHAR(64),
+    created_epoch BIGINT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_adt_fs_idx_lookup
+    ON adt_ops.adt_filesystem_delta_index (bucket_type, id);
+
+
+
+
+
+
+
+
+
+
+
+

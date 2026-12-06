@@ -24,7 +24,7 @@
 ############################################################################
 set -e
 
-if [ -z "${HOME}" ] && [ -r /home/homedir.dat ]
+if [ -r /home/homedir.dat ]
 then
 	HOME="$(cat /home/homedir.dat)"
 fi

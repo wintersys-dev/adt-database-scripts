@@ -23,9 +23,6 @@
 ############################################################################
 set -e
 
-update_script="${HOME}/installation/Update.sh"
-upgrade_script="${HOME}/installation/Upgrade.sh"
-
 HOME="$(cat /home/homedir.dat)"
 [ -r "${HOME}/utilities/config/Environment.sh" ] && . "${HOME}/utilities/config/Environment.sh"
 
@@ -34,6 +31,9 @@ then
 	"${GREP:-grep}" '^#:' "$0" | "${CUT:-cut}" -c 4-
 	exit 0
 fi
+
+update_script="${HOME}/installation/Update.sh"
+upgrade_script="${HOME}/installation/Upgrade.sh"
 
 "${update_script}" ${1}
 "${upgrade_script}" ${1}

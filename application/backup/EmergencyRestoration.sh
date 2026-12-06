@@ -23,6 +23,15 @@
 ############################################################################
 set -e
 
+HOME="$(cat /home/homedir.dat)"
+[ -r "${HOME}/utilities/config/Environment.sh" ] && . "${HOME}/utilities/config/Environment.sh"
+
+if [ "${1}" = "-h" ] || [ "${1}" = "--help" ]
+then
+	"${GREP:-grep}" '^#:' "$0" | "${CUT:-cut}" -c 4-
+	exit 0
+fi
+
 list_from_datastore_script="${HOME}/services/datastore/config/wrapper/ListFromDatastore.sh"
 initialise_database_script="${HOME}/services/database/InitialiseDatabase.sh"
 extract_config_value_script="${HOME}/utilities/config/ExtractConfigValue.sh"
@@ -41,15 +50,6 @@ err_file="restoration_err_$(${DATE} | ${SED} 's/ //g')"
 
 exec 1>>${HOME}/logs/emergency_restoration/${log_file}
 exec 2>>${HOME}/logs/emergency_restoration/${err_file}
-
-HOME="$(cat /home/homedir.dat)"
-[ -r "${HOME}/utilities/config/Environment.sh" ] && . "${HOME}/utilities/config/Environment.sh"
-
-if [ "${1}" = "-h" ] || [ "${1}" = "--help" ]
-then
-	"${GREP:-grep}" '^#:' "$0" | "${CUT:-cut}" -c 4-
-	exit 0
-fi
 
 archive_id="$("${list_from_datastore_script}" "config" "ACTIVATE_RESTORATION.ARCHIVE" | ${SED} 's/ACTIVATE_RESTORATION\.//g')"
 archive_id="$(${ECHO} ${archive_id} | ${TR} '[:upper:]' '[:lower:]')"

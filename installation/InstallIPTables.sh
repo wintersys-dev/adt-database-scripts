@@ -21,14 +21,7 @@
 # You should have received a copy of the GNU General Public License
 # along with The Agile Deployment Toolkit.  If not, see <http://gnu.org>.
 ############################################################################
-set -e
-
-extract_config_value_script="${HOME}/utilities/config/ExtractConfigValue.sh"
-extract_build_style_values_script="${HOME}/utilities/config/ExtractBuildStyleValues.sh"
-nala_wrapper_script="${HOME}/installation/nala_wrapper.sh"
-aptitude_wrapper_script="${HOME}/installation/aptitude_wrapper.sh"
-send_email_script="${HOME}/services/email/SendEmail.sh"
-install_ip_tables_script="${HOME}/runtime/installedsoftware/InstallIPTables.sh"
+set -
 
 HOME="$(cat /home/homedir.dat)"
 [ -r "${HOME}/utilities/config/Environment.sh" ] && . "${HOME}/utilities/config/Environment.sh"
@@ -38,6 +31,13 @@ then
 	"${GREP:-grep}" '^#:' "$0" | "${CUT:-cut}" -c 4-
 	exit 0
 fi
+
+extract_config_value_script="${HOME}/utilities/config/ExtractConfigValue.sh"
+extract_build_style_values_script="${HOME}/utilities/config/ExtractBuildStyleValues.sh"
+nala_wrapper_script="${HOME}/installation/nala_wrapper.sh"
+aptitude_wrapper_script="${HOME}/installation/aptitude_wrapper.sh"
+send_email_script="${HOME}/services/email/SendEmail.sh"
+install_ip_tables_script="${HOME}/runtime/installedsoftware/InstallIPTables.sh"
 
 if [ "${1}" != "" ]
 then

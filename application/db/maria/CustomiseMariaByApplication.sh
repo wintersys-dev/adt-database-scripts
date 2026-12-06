@@ -23,10 +23,6 @@
 ############################################################################
 set -e
 
-extract_config_value_script="${HOME}/utilities/config/ExtractConfigValue.sh"
-check_config_value_script="${HOME}/utilities/config/CheckConfigValue.sh"
-install_ser_fix_script="${HOME}/installation/InstallSerFix.sh"
-
 HOME="$(cat /home/homedir.dat)"
 [ -r "${HOME}/utilities/config/Environment.sh" ] && . "${HOME}/utilities/config/Environment.sh"
 
@@ -35,6 +31,10 @@ then
 	"${GREP:-grep}" '^#:' "$0" | "${CUT:-cut}" -c 4-
 	exit 0
 fi
+
+extract_config_value_script="${HOME}/utilities/config/ExtractConfigValue.sh"
+check_config_value_script="${HOME}/utilities/config/CheckConfigValue.sh"
+install_ser_fix_script="${HOME}/installation/InstallSerFix.sh"
 
 WEBSITE_URL="$("${extract_config_value_script}" 'WEBSITEURL')"
 WEBSITE_NAME="$(${ECHO} ${WEBSITE_URL} | ${AWK} -F'.' '{print $2}')"

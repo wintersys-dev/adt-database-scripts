@@ -23,8 +23,6 @@
 ############################################################################
 set -e
 
-connect_to_my_sqldb_script="${HOME}/utilities/remote/ConnectToMySQLDB.sh"
-
 HOME="$(cat /home/homedir.dat)"
 [ -r "${HOME}/utilities/config/Environment.sh" ] && . "${HOME}/utilities/config/Environment.sh"
 
@@ -33,6 +31,8 @@ then
 	"${GREP:-grep}" '^#:' "$0" | "${CUT:-cut}" -c 4-
 	exit 0
 fi
+
+connect_to_my_sqldb_script="${HOME}/utilities/remote/ConnectToMySQLDB.sh"
 
 #Make absolutely certain we are all on INNODB
 tables="$("${connect_to_my_sqldb_script}" "show tables" "yes" "no")"

@@ -29,9 +29,6 @@ then
 	HOME="$(cat /home/homedir.dat)"
 fi
 
-send_email_script="${HOME}/services/email/SendEmail.sh"
-check_build_style_script="${HOME}/utilities/config/CheckBuildStyle.sh"
-
 [ -r "${HOME}/utilities/config/Environment.sh" ] && . "${HOME}/utilities/config/Environment.sh"
 
 if [ "${1}" = "-h" ] || [ "${1}" = "--help" ]
@@ -39,6 +36,9 @@ then
 	"${GREP:-grep}" '^#:' "$0" | "${CUT:-cut}" -c 4-
 	exit 0
 fi
+
+send_email_script="${HOME}/services/email/SendEmail.sh"
+check_build_style_script="${HOME}/utilities/config/CheckBuildStyle.sh"
 
 "${FRESHCLAM}"
 

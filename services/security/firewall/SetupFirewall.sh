@@ -61,7 +61,6 @@ extract_config_value_script="${HOME}/utilities/config/ExtractConfigValue.sh"
 extract_build_style_values_script="${HOME}/utilities/config/ExtractBuildStyleValues.sh"
 check_config_value_script="${HOME}/utilities/config/CheckConfigValue.sh"
 run_service_command_script="${HOME}/utilities/processing/RunServiceCommand.sh"
-reload_firewall_script="${firewall_dir}/ReloadFirewall.sh"
 
 if [ -z "${HOME}" ] || [ ! -d "${HOME}" ]
 then
@@ -82,6 +81,8 @@ VPC_IP_RANGE="$("${config_extractor}" 'VPCIPRANGE')"
 
 firewall="$("${style_extractor}" "FIREWALL" | ${AWK} -F':' '{print $2}')"
 fail2ban_state="$("${style_extractor}" "FAIL2BAN" | ${AWK} -F':' '{print $NF}')"
+firewall_dir="${HOME}/services/security/firewall/${firewall}"
+reload_firewall_script="${firewall_dir}/ReloadFirewall.sh"
 set -e
 
 # 1. Fail2Ban Jail Enforcement
@@ -205,7 +206,6 @@ then
 	exit 1
 fi
 
-firewall_dir="${HOME}/services/security/firewall/${firewall}"
 updated="0"
 failed="0"
 

@@ -23,6 +23,15 @@
 ############################################################################
 set -e
 
+HOME="$(cat /home/homedir.dat)"
+[ -r "${HOME}/utilities/config/Environment.sh" ] && . "${HOME}/utilities/config/Environment.sh"
+
+if [ "${1}" = "-h" ] || [ "${1}" = "--help" ]
+then
+	"${GREP:-grep}" '^#:' "$0" | "${CUT:-cut}" -c 4-
+	exit 0
+fi
+
 extract_config_value_script="${HOME}/utilities/config/ExtractConfigValue.sh"
 check_config_value_script="${HOME}/utilities/config/CheckConfigValue.sh"
 connect_to_postgres_db_script="${HOME}/utilities/remote/ConnectToPostgresDB.sh"
@@ -41,15 +50,6 @@ err_file="postgres_err_$(${DATE} | ${SED} 's/ //g')"
 
 exec 1>>${HOME}/logs/installation/${log_file}
 exec 2>>${HOME}/logs/installation/${err_file}
-
-HOME="$(cat /home/homedir.dat)"
-[ -r "${HOME}/utilities/config/Environment.sh" ] && . "${HOME}/utilities/config/Environment.sh"
-
-if [ "${1}" = "-h" ] || [ "${1}" = "--help" ]
-then
-	"${GREP:-grep}" '^#:' "$0" | "${CUT:-cut}" -c 4-
-	exit 0
-fi
 
 DB_PORT="$("${extract_config_value_script}" 'DBPORT')"
 WEBSITE_URL="$("${extract_config_value_script}" 'WEBSITEURL')"

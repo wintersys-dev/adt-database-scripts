@@ -23,9 +23,6 @@
 ############################################################################
 set -e
 
-list_from_datastore_script="${HOME}/services/datastore/config/wrapper/ListFromDatastore.sh"
-send_email_script="${HOME}/services/email/SendEmail.sh"
-
 HOME="$(cat /home/homedir.dat)"
 [ -r "${HOME}/utilities/config/Environment.sh" ] && . "${HOME}/utilities/config/Environment.sh"
 
@@ -34,6 +31,9 @@ then
 	"${GREP:-grep}" '^#:' "$0" | "${CUT:-cut}" -c 4-
 	exit 0
 fi
+
+list_from_datastore_script="${HOME}/services/datastore/config/wrapper/ListFromDatastore.sh"
+send_email_script="${HOME}/services/email/SendEmail.sh"
 
 if [ "$("${list_from_datastore_script}" "config" "INSTALLED_SUCCESSFULLY")" = "" ]
 then

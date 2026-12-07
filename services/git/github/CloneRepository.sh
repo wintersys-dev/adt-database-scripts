@@ -54,8 +54,6 @@ else
 	exit 1
 fi
 
-clone_repository_script="${HOME}/services/git/github/${orchestration_tool}/clone_repository.sh"
-
 # Input validation
 if [ -z "${1}" ] || [ -z "${2}" ] || [ -z "${3}" ] || [ -z "${4}" ]
 then
@@ -83,6 +81,8 @@ then
 	"${ECHO}" "Error: ORCHESTRATION_TOOL not found in ${software_file}" >&2
 	exit 1
 fi
+
+clone_repository_script="${HOME}/services/git/github/${orchestration_tool}/clone_repository.sh"
 
 worker_script="${clone_repository_script}"
 

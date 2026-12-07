@@ -39,6 +39,8 @@ else
 	exit 1
 fi
 
+DATASTORE_TOOL="$("${extract_build_style_values_script}" "DATASTORETOOL" | ${AWK} -F':' '{print $2}')"
+
 resolve_bucket_name_script="${HOME}/services/datastore/operations/ResolveBucketName.sh"
 extract_build_style_values_script="${HOME}/utilities/config/ExtractBuildStyleValues.sh"
 extract_config_value_script="${HOME}/utilities/config/ExtractConfigValue.sh"
@@ -92,7 +94,6 @@ then
 	exit 0
 fi
 
-DATASTORE_TOOL="$("${extract_build_style_values_script}" "DATASTORETOOL" | ${AWK} -F':' '{print $2}')"
 S3_ACCESS_KEY="$("${extract_config_value_script}" 'S3ACCESSKEY')"
 
 no_tokens="$(${ECHO} "${S3_ACCESS_KEY}" | ${FGREP} -o '|' | "${WC}" -l)"

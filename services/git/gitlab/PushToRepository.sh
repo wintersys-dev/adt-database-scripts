@@ -58,7 +58,6 @@ else
 fi
 
 extract_config_value_script="${HOME}/utilities/config/ExtractConfigValue.sh"
-push_to_repository_script="${HOME}/services/git/gitlab/${orchestration_tool}/push_to_repository.sh"
 
 set +e
 source_directory="${1}"
@@ -98,6 +97,7 @@ then
 	exit 1
 fi
 
+push_to_repository_script="${HOME}/services/git/gitlab/${orchestration_tool}/push_to_repository.sh"
 worker_script="${push_to_repository_script}"
 
 if [ ! -x "${worker_script}" ]

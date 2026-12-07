@@ -43,11 +43,9 @@ then
 	exit
 fi
 
-key_value="$(${GREP} -a "${1}" ${HOME}/runtime/database_configuration_settings.dat)"
-
-if [ "${key_value}" != "" ]
+if key_value="$(${GREP} -a ${1} "${HOME}/runtime/database_configuration_settings.dat")" 
 then
-	"${ECHO}" "1"
+        "${ECHO}" "1"
 else
-	"${ECHO}" "0"
+        "${ECHO}" "0"
 fi

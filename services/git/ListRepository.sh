@@ -55,7 +55,6 @@ else
 fi
 
 extract_config_value_script="${HOME}/utilities/config/ExtractConfigValue.sh"
-list_repository_script="${HOME}/services/git/${repository_provider}/ListRepository.sh"
 
 # Validate minimum required positional arguments
 if [ -z "${1}" ]
@@ -75,6 +74,8 @@ then
 	"${ECHO}" "Error: Could not resolve repository_provider or repository_ownername from arguments or toolkit configuration" >&2
 	exit 1
 fi
+
+list_repository_script="${HOME}/services/git/${repository_provider}/ListRepository.sh"
 
 # Verify provider sub-driver script exists and is executable before delegating
 provider_script="${list_repository_script}"

@@ -39,12 +39,13 @@ export HOME="$(cat /home/homedir.dat)"
 
 if [ "${1}" != "" ]
 then
-	delimiters=$("${GREP}" -a "^${1}:" ${HOME}/runtime/database_configuration_settings.dat | "${GREP}" -o ':' | "${GREP}" -c ':')
+	delimiters="$("${GREP}" -a "^${1}:" "${HOME}/runtime/database_configuration_settings.dat" | "${GREP}" -o ':' | "${GREP}" -c ':' || true)"
 
-	if [ "${delimiters}" -gt "1" ]
+	if [ "${delimiters:-0}" -gt 1 ]
 	then
 		"${GREP}" -a "^${1}:" ${HOME}/runtime/database_configuration_settings.dat | "${CUT}" -d ":" -f2-  | "${SED}" '/^$/d'  | "${HEAD}" -1
 	else
 		"${GREP}" -a "^${1}:" ${HOME}/runtime/database_configuration_settings.dat | "${AWK}" -F':' '{print $NF}'  | "${SED}" '/^$/d'  | "${HEAD}" -1
-	fi
+    fi
 fi
+

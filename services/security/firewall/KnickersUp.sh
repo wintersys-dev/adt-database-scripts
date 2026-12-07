@@ -55,7 +55,6 @@ else
 fi
 
 extract_build_style_values_script="${HOME}/utilities/config/ExtractBuildStyleValues.sh"
-knickers_up_script="${HOME}/services/security/firewall/${firewall_type}/KnickersUp.sh"
 
 if [ -z "${HOME}" ] || [ ! -d "${HOME}" ]
 then
@@ -80,6 +79,7 @@ then
 	exit 1
 fi
 
+knickers_up_script="${HOME}/services/security/firewall/${firewall_type}/KnickersUp.sh"
 lockdown_script="${knickers_up_script}"
 if [ ! -x "${lockdown_script}" ]
 then

@@ -39,6 +39,8 @@ else
 	exit 1
 fi
 
+DATASTORE_TOOL="$("${extract_build_style_values_script}" "DATASTORETOOL" | ${AWK} -F':' '{print $2}')"
+
 datastore_cache_script="${HOME}/services/datastore/operations/DatastoreCache.sh"
 resolve_bucket_name_script="${HOME}/services/datastore/operations/ResolveBucketName.sh"
 extract_build_style_values_script="${HOME}/utilities/config/ExtractBuildStyleValues.sh"
@@ -98,7 +100,6 @@ then
 fi
 
 active_bucket="$("${resolver_script}" "${bucket_type}" "${additional_specifier}")"
-DATASTORE_TOOL="$("${extract_build_style_values_script}" "DATASTORETOOL" | ${AWK} -F':' '{print $2}')"
 execution_driver="${perform_list_from_datastore_script}"
 
 tmp_list="${HOME}/runtime/logs/datastore/.list_tmp.$$"

@@ -54,7 +54,6 @@ else
 	exit 1
 fi
 
-clone_repository_script="${HOME}/services/git/bitbucket/${orchestration_tool}/clone_repository.sh"
 
 if [ -z "${1}" ] || [ -z "${2}" ] || [ -z "${3}" ] || [ -z "${4}" ]
 then
@@ -83,6 +82,7 @@ then
 	exit 1
 fi
 
+clone_repository_script="${HOME}/services/git/bitbucket/${orchestration_tool}/clone_repository.sh"
 worker_script="${clone_repository_script}"
 
 if [ ! -x "${worker_script}" ]

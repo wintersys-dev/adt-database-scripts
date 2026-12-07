@@ -67,14 +67,8 @@ fi
 list_from_datastore_script="${HOME}/services/datastore/config/wrapper/ListFromDatastore.sh"
 get_ip_script="${HOME}/utilities/processing/GetIP.sh"
 extract_config_value_script="${HOME}/utilities/config/ExtractConfigValue.sh"
-mount_datastore_script="${datastore_ops}/MountDatastore.sh"
 backup_database_script="${HOME}/services/database/BackupDatabase.sh"
-list_from_datastore_script_2="${datastore_ops}/ListFromDatastore.sh"
-move_datastore_object_script="${datastore_ops}/MoveDatastoreObject.sh"
-put_to_datastore_script="${datastore_ops}/PutToDatastore.sh"
-get_from_datastore_script="${datastore_ops}/GetFromDatastore.sh"
 send_email_script="${HOME}/services/email/SendEmail.sh"
-delete_from_datastore_script="${datastore_ops}/DeleteFromDatastore.sh"
 
 # Validate required periodicity argument before redirecting output
 if [ -z "${1}" ]
@@ -176,6 +170,13 @@ esac
 
 bucket_suffix="${period}${provider_id}"
 datastore_ops="${HOME}/services/datastore/operations"
+
+mount_datastore_script="${datastore_ops}/MountDatastore.sh"
+list_from_datastore_script_2="${datastore_ops}/ListFromDatastore.sh"
+move_datastore_object_script="${datastore_ops}/MoveDatastoreObject.sh"
+put_to_datastore_script="${datastore_ops}/PutToDatastore.sh"
+get_from_datastore_script="${datastore_ops}/GetFromDatastore.sh"
+delete_from_datastore_script="${datastore_ops}/DeleteFromDatastore.sh"
 
 # Ensure target backup datastore exists
 "${mount_datastore_script}" "backup-db" "distributed" "${bucket_suffix}"

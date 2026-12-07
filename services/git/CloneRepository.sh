@@ -56,7 +56,6 @@ else
 fi
 
 extract_config_value_script="${HOME}/utilities/config/ExtractConfigValue.sh"
-clone_repository_script="${HOME}/services/git/${repository_provider}/CloneRepository.sh"
 
 # Verify HOME is set and points to the ADT webserver directory
 if [ -z "${HOME}" ]
@@ -91,6 +90,8 @@ then
 else
 	repository_ownername="$("${extract_config_value_script}" 'APPLICATIONREPOSITORYOWNER')"
 fi
+
+clone_repository_script="${HOME}/services/git/${repository_provider}/CloneRepository.sh"
 
 # Verify provider sub-driver script exists and is executable before delegating
 provider_script="${clone_repository_script}"

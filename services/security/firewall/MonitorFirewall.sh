@@ -54,7 +54,6 @@ else
 fi
 
 extract_build_style_values_script="${HOME}/utilities/config/ExtractBuildStyleValues.sh"
-monitor_firewall_script="${HOME}/services/security/firewall/${firewall_type}/MonitorFirewall.sh"
 
 if [ -z "${HOME}" ] || [ ! -d "${HOME}" ]
 then
@@ -79,6 +78,7 @@ then
 	exit 1
 fi
 
+monitor_firewall_script="${HOME}/services/security/firewall/${firewall_type}/MonitorFirewall.sh"
 monitor_script="${monitor_firewall_script}"
 if [ ! -x "${monitor_script}" ]
 then

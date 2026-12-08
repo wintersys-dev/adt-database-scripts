@@ -25,6 +25,8 @@
 HOME="$(cat /home/homedir.dat)"
 [ -r "${HOME}/utilities/config/Environment.sh" ] && . "${HOME}/utilities/config/Environment.sh"
 
+${HOME}/installation/InstallShellcheck.sh
+
 if command -v shellcheck >/dev/null 2>&1
 then
 	"${FIND}" "${HOME}" \( -path '*/.git' -o -path "${HOME}/runtime" \) -prune -o -type f -name '*.sh' -exec shellcheck -s sh -S error {} +

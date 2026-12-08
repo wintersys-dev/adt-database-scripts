@@ -39,10 +39,9 @@ else
 	exit 1
 fi
 
-DATASTORE_TOOL="$("${extract_build_style_values_script}" "DATASTORETOOL" | ${AWK} -F':' '{print $2}')"
-
-resolve_bucket_name_script="${HOME}/services/datastore/operations/ResolveBucketName.sh"
 extract_build_style_values_script="${HOME}/utilities/config/ExtractBuildStyleValues.sh"
+DATASTORE_TOOL="$("${extract_build_style_values_script}" "DATASTORETOOL" | ${AWK} -F':' '{print $2}')"
+resolve_bucket_name_script="${HOME}/services/datastore/operations/ResolveBucketName.sh"
 extract_config_value_script="${HOME}/utilities/config/ExtractConfigValue.sh"
 perform_move_datastore_object_script="${HOME}/services/datastore/operations/${DATASTORE_TOOL}/PerformMoveDatastoreObject.sh"
 

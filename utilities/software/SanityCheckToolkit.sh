@@ -25,6 +25,10 @@
 HOME="$(cat /home/homedir.dat)"
 [ -r "${HOME}/utilities/config/Environment.sh" ] && . "${HOME}/utilities/config/Environment.sh"
 
+
+
+BUILDOS="$("${extract_config_value_script}" 'BUILDOS')"
+
 ${HOME}/installation/InstallShellcheck.sh
 
 if command -v shellcheck >/dev/null 2>&1

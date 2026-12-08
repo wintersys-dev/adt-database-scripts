@@ -20,7 +20,6 @@
 # You should have received a copy of the GNU General Public License
 # along with The Agile Deployment Toolkit.  If not, see <http://gnu.org>.
 ############################################################################
-set -e
 
 # ------------------------------------------------------------------------------
 # Global Execution Mode Overrides (Fail-Fast & Debug Tracing)

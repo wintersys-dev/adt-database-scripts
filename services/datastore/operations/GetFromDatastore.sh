@@ -39,11 +39,10 @@ else
 	exit 1
 fi
 
+extract_build_style_values_script="${HOME}/utilities/config/ExtractBuildStyleValues.sh"
 DATASTORE_TOOL="$("${extract_build_style_values_script}" "DATASTORETOOL" | ${AWK} -F':' '{print $2}')"
-
 datastore_cache_script="${HOME}/services/datastore/operations/DatastoreCache.sh"
 resolve_bucket_name_script="${HOME}/services/datastore/operations/ResolveBucketName.sh"
-extract_build_style_values_script="${HOME}/utilities/config/ExtractBuildStyleValues.sh"
 perform_get_from_datastore_script="${HOME}/services/datastore/operations/${DATASTORE_TOOL}/PerformGetFromDatastore.sh"
 
 if [ ! -d "${HOME}/runtime/logs/datastore" ]

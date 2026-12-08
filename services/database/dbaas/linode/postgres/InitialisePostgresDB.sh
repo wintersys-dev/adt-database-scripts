@@ -159,8 +159,15 @@ umask 077
 "${SED}" -i "s|XXXXDB_UXXXX|${escaped_u2}|g" "${user_psql}"
 "${SED}" -i "s|XXXXDB_PXXXX|${escaped_p2}|g" "${user_psql}"
 
-"${db_connector}" "dbaas-init" "notraw" "defaultdb" < "${user_psql}"
-"${db_connector}" "dbaas-init" "notraw" "defaultdb" < "${db_psql}"
+if ! "${db_connector}" "dbaas-init" "notraw" "defaultdb" < "${user_psql}" 
+then
+    ${ECHO} "dbaas-init PSQL 1 execution had errors, continuing anyway..." >&2
+fi
+
+if ! "${db_connector}" "dbaas-init" "notraw" "defaultdb" < "${db_psql}"
+then
+    ${ECHO} "dbaas-init PSQL 2 execution had errors, continuing anyway..." >&2
+fi
 
 "${config_storer}" 'DBUSERNAME' "${DB_U2}"
 "${config_storer}" 'DBPASSWORD' "${DB_P2}"

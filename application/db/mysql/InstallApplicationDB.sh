@@ -127,7 +127,12 @@ then
 		"${SED}" -i '/GTID_PURGED/d' ${HOME}/backups/installDB/${WEBSITE_NAME}DB.sql
 	fi
 
-	"${connect_to_my_sqldb_script}" < ${HOME}/backups/installDB/${WEBSITE_NAME}DB.sql
+	if "${connect_to_my_sqldb_script}" < "${HOME}/backups/installDB/${WEBSITE_NAME}DB.sql"
+	then
+    	"${ECHO}" "Database import completed."
+	else
+    	"${ECHO}" "WARNING: Database import completed with errors."
+	fi
 elif [ "${BUILD_ARCHIVE_CHOICE}" != "virgin" ]
 then
 	exit

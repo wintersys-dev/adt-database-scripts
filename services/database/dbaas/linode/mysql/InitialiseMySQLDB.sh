@@ -169,7 +169,14 @@ umask 077
 "${config_storer}" 'DBUSERNAME' "${DB_U1}"
 "${config_storer}" 'DBPASSWORD' "${DB_P1}"
 
-"${db_connector}" "dbaas-init" "no" "no" < "${user_sql}"
-"${db_connector}" "dbaas-init" "no" "no" < "${db_sql}"
+if ! "${db_connector}" "dbaas-init" "no" "no" < "${user_sql}" 
+then
+    ${ECHO} "dbaas-init SQL 1 execution had errors, continuing anyway..." >&2
+fi
+
+if ! "${db_connector}" "dbaas-init" "no" "no" < "${db_sql}"
+then
+    ${ECHO} "dbaas-init SQL 2 execution had errors, continuing anyway..." >&2
+fi
 
 exit 0

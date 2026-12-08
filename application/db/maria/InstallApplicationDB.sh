@@ -123,7 +123,7 @@ then
 			mysql="${MARIADB} --defaults-extra-file=${credentials_file} "
 		fi
 
-		${mysql} -A -e "CREATE DATABASE ${DB_N};"
+		${mysql} -A -e "CREATE DATABASE IF NOT EXISTS ${DB_N};"
 		"${SED}" -i 's/.*sql_require_primary_key.*/SET sql_require_primary_key=0;/g' ${HOME}/backups/installDB/${WEBSITE_NAME}DB.sql
 		"${SED}" -i '/GTID_PURGED/d' ${HOME}/backups/installDB/${WEBSITE_NAME}DB.sql
 	fi

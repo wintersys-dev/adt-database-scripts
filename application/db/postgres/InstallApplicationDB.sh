@@ -78,7 +78,12 @@ then
 	fi
 	export PGPASSWORD="${DB_P}"
 
-	"${connect_to_postgres_db_script}" < ${HOME}/backups/installDB/${WEBSITE_NAME}DB.psql
+	if "${connect_to_postgres_db_script}" < "${HOME}/backups/installDB/${WEBSITE_NAME}DB.psql"
+	then
+    	"${ECHO}" "Database import completed."
+	else
+    	"${ECHO}" "WARNING: Database import completed with errors."
+	fi
 fi
 
 #We can gain confidence that our database has installed correctly if our special marker table is there

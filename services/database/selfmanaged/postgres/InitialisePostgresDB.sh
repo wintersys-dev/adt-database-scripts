@@ -187,7 +187,7 @@ escaped_ip_mask="$(escape_sed_rep "${IP_MASK}")"
 "${SED}" -i "/^ssl /c\        ssl = on" "${postgres_sql_config}"
 "${SED}" -i "/^#ssl /c\        ssl = on" "${postgres_sql_config}"
 
-"${SED}" -i '1i host    template1       postgres        127.0.0.1/32            trust #BOOTSTRAP' "${postgres_config}"
+"${SED}" -i '1i host    all       postgres        127.0.0.1/32            trust #BOOTSTRAP' "${postgres_config}"
 
 
 "${service_runner}" postgresql restart

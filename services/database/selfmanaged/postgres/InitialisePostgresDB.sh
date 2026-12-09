@@ -203,7 +203,7 @@ then
         exit 1
 else 
         set +e
-        /usr/bin/sudo -u postgres "${PSQL}" -h 127.0.0.1  -p "${DB_PORT}" template1 < "ALTER USER postgres NOLOGIN;"
+        /usr/bin/sudo -u postgres "${PSQL}" -h 127.0.0.1 -p "${DB_PORT}" template1 -c "ALTER USER postgres NOLOGIN;"
         psql_exit="$?"
         set -e
 

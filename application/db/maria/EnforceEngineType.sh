@@ -22,26 +22,32 @@
 # along with The Agile Deployment Toolkit.  If not, see <http://gnu.org>.
 ############################################################################
 set -e
+
 if [ -r /home/homedir.dat ]
 then
-	HOME="$(cat /home/homedir.dat)"
-	[ -r "${HOME}/utilities/config/Environment.sh" ] && . "${HOME}/utilities/config/Environment.sh"
+        HOME="$(cat /home/homedir.dat)"
+        [ -r "${HOME}/utilities/config/Environment.sh" ] && . "${HOME}/utilities/config/Environment.sh"
 
-	if [ "${1}" = "-h" ] || [ "${1}" = "--help" ]
-	then
-		"${GREP:-grep}" '^#:' "$0" | "${CUT:-cut}" -c 4-
-		exit 0
-	fi
-
+        if [ "${1:-}" = "-h" ] || [ "${1:-}" = "--help" ]
+        then
+                "${GREP:-grep}" '^#:' "$0" | "${CUT:-cut}" -c 4-
+                exit 0
+        fi
 fi
 
 connect_to_my_sqldb_script="${HOME}/utilities/remote/ConnectToMySQLDB.sh"
 
 tables="$("${connect_to_my_sqldb_script}" "show tables" "yes" "no")"
 
-#Make absolutely certain we are all on INNODB
-
 for table in ${tables}
 do
-	"${connect_to_my_sqldb_script}"  "ALTER TABLE ${table} ENGINE = INNODB;" "no" "no"
+        # 1. Try converting directly with session primary-key requirement and strict sql_mode relaxed
+        if ! "${connect_to_my_sqldb_script}" "SET SESSION sql_mode=''; SET SESSION sql_require_primary_key=0; ALTER TABLE \`${table}\` ENGINE = INNODB;" "no" "no" 2>/dev/null
+        then
+                # 2. Fallback for DBaaS users without SESSION_VARIABLES_ADMIN: add a surrogate primary key and retry
+                if ! "${connect_to_my_sqldb_script}" "SET SESSION sql_mode=''; ALTER TABLE \`${table}\` ADD COLUMN \`adt_pk_id\` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY FIRST, ENGINE = INNODB;" "no" "no"
+                then
+                        "${ECHO}" "WARNING: Failed to convert table '${table}' to INNODB (skipping)" >&2
+                fi
+        fi
 done

@@ -1,18 +1,38 @@
+CREATE DATABASE XXXXDB_NXXXX WITH OWNER XXXXDB_UXXXX ENCODING 'UTF8' LC_COLLATE = 'C.UTF-8' LC_CTYPE = 'C.UTF-8' TEMPLATE template0;
+
+
 -- 1. Create your application database (owned by akmadmin)
-CREATE DATABASE app_db;
+CREATE DATABASE adt_ops WITH OWNER XXXXDB_UXXXX ENCODING 'UTF8' LC_COLLATE = 'C.UTF-8' LC_CTYPE = 'C.UTF-8' TEMPLATE template0;
 
 -- 2. Prevent any user from connecting to this DB unless explicitly granted
-REVOKE ALL ON DATABASE app_db FROM PUBLIC;
+REVOKE ALL ON DATABASE adt_ops FROM PUBLIC;
 
--- 3. Create the restricted user idempotently
-DO
-$$
-BEGIN
-   CREATE USER app_user WITH ENCRYPTED PASSWORD 'StrongPasswordHere' NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION;
-EXCEPTION WHEN duplicate_object THEN
-   RAISE NOTICE 'User already exists, skipping.';
-END
-$$;
+\c adt_ops
+
+CREATE TABLE IF NOT EXISTS adt_task_locks (
+    task_name   VARCHAR(255) PRIMARY KEY,
+    locked_by   VARCHAR(255) NOT NULL,
+    acquired_at BIGINT NOT NULL,
+    expires_at  BIGINT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_adt_task_locks_expires_at ON adt_task_locks (expires_at);
+
+CREATE TABLE IF NOT EXISTS adt_ops.adt_filesystem_delta_index (
+    id BIGSERIAL PRIMARY KEY,
+    bucket_type VARCHAR(64) NOT NULL,
+    source_node VARCHAR(128) NOT NULL,
+    op_type VARCHAR(8) NOT NULL,
+    s3_key VARCHAR(255) NOT NULL,
+    sha256 VARCHAR(64),
+    created_epoch BIGINT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_adt_fs_idx_lookup
+    ON adt_ops.adt_filesystem_delta_index (bucket_type, id);
+
+
+
 
 -- 4. Allow the user to connect to ONLY this database
 GRANT CONNECT ON DATABASE app_db TO app_user;

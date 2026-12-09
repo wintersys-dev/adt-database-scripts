@@ -41,19 +41,19 @@ set -e
 # Resolve the server toolkit root directory from /home/homedir.dat
 if [ -r /home/homedir.dat ]
 then
-	HOME="$(cat /home/homedir.dat)"
-	[ -r "${HOME}/utilities/config/Environment.sh" ] && . "${HOME}/utilities/config/Environment.sh"
+        HOME="$(cat /home/homedir.dat)"
+        [ -r "${HOME}/utilities/config/Environment.sh" ] && . "${HOME}/utilities/config/Environment.sh"
 
-	if [ "${1}" = "-h" ] || [ "${1}" = "--help" ]
-	then
-		"${GREP:-grep}" '^#:' "$0" | "${CUT:-cut}" -c 4-
-		exit 0
-	fi
+        if [ "${1}" = "-h" ] || [ "${1}" = "--help" ]
+        then
+                "${GREP:-grep}" '^#:' "$0" | "${CUT:-cut}" -c 4-
+                exit 0
+        fi
 
-	export HOME
+        export HOME
 else
-	"${ECHO}" "Application framework configuration file missing at /home/homedir.dat" >&2
-	exit 1
+        "${ECHO}" "Application framework configuration file missing at /home/homedir.dat" >&2
+        exit 1
 fi
 
 extract_config_value_script="${HOME}/utilities/config/ExtractConfigValue.sh"
@@ -62,8 +62,8 @@ run_service_command_script="${HOME}/utilities/processing/RunServiceCommand.sh"
 
 if [ -z "${HOME}" ] || [ ! -d "${HOME}" ]
 then
-	"${ECHO}" "Error: Resolved HOME directory '${HOME}' is invalid." >&2
-	exit 1
+        "${ECHO}" "Error: Resolved HOME directory '${HOME}' is invalid." >&2
+        exit 1
 fi
 
 config_extractor="${extract_config_value_script}"
@@ -76,14 +76,14 @@ DB_PORT="$("${config_extractor}" 'DBPORT')"
 
 if [ -f /tmp/original_credentials.dat ]
 then
-	DB_U="$(${GREP} '^DATABASE_USERNAME:' /tmp/original_credentials.dat | "${CUT}" -d':' -f2-)"
-	DB_P="$(${GREP} '^DATABASE_PASSWORD:' /tmp/original_credentials.dat | "${CUT}" -d':' -f2-)"
-	DB_N="$(${GREP} '^DATABASE_NAME:' /tmp/original_credentials.dat | "${CUT}" -d':' -f2-)"
-	"${RM}" -f /tmp/original_credentials.dat
+        DB_U="$(${GREP} '^DATABASE_USERNAME:' /tmp/original_credentials.dat | "${CUT}" -d':' -f2-)"
+        DB_P="$(${GREP} '^DATABASE_PASSWORD:' /tmp/original_credentials.dat | "${CUT}" -d':' -f2-)"
+        DB_N="$(${GREP} '^DATABASE_NAME:' /tmp/original_credentials.dat | "${CUT}" -d':' -f2-)"
+        "${RM}" -f /tmp/original_credentials.dat
 else
-	DB_U="$("${config_extractor}" 'DBUSERNAME')"
-	DB_P="$("${config_extractor}" 'DBPASSWORD')"
-	DB_N="$("${config_extractor}" 'DBNAME')"
+        DB_U="$("${config_extractor}" 'DBUSERNAME')"
+        DB_P="$("${config_extractor}" 'DBPASSWORD')"
+        DB_N="$("${config_extractor}" 'DBNAME')"
 fi
 set -e
 
@@ -92,155 +92,139 @@ DB_PORT="${DB_PORT:-5432}"
 
 # Strip any leading "<prefix>:::" qualifier if present
 case "${DB_U}" in
-	*::*)
-		DB_U="${DB_U#*:::}"
-		;;
+        *::*)
+                DB_U="${DB_U#*:::}"
+                ;;
 esac
 
 case "${DB_P}" in
-	*::*)
-		DB_P="${DB_P#*:::}"
-		;;
+        *::*)
+                DB_P="${DB_P#*:::}"
+                ;;
 esac
 
 if [ -z "${DB_U}" ] || [ -z "${DB_P}" ] || [ -z "${DB_N}" ]
 then
-	"${ECHO}" "Error: Required database parameters (DBUSERNAME, DBPASSWORD, or DBNAME) are missing." >&2
-	exit 1
+        "${ECHO}" "Error: Required database parameters (DBUSERNAME, DBPASSWORD, or DBNAME) are missing." >&2
+        exit 1
 fi
 
 # Append archive ID suffix when initialising a restoration database
 if [ -f "${HOME}/runtime/restoration_archives/ARCHIVE_ID" ]
 then
-	archive_id="$(${CAT} "${HOME}/runtime/restoration_archives/ARCHIVE_ID" | ${SED} -e 's/\./_/g' -e 's/-/_/g' | "${TR}" -d '[:space:]')"
-	base_db_n="$(printf '%s\n' "${DB_N}" | "${SED}" 's/_archive.*//g')"
-	DB_N="${base_db_n}_${archive_id}"
+        archive_id="$(${CAT} "${HOME}/runtime/restoration_archives/ARCHIVE_ID" | ${SED} -e 's/\./_/g' -e 's/-/_/g' | "${TR}" -d '[:space:]')"
+        base_db_n="$(printf '%s\n' "${DB_N}" | "${SED}" 's/_archive.*//g')"
+        DB_N="${base_db_n}_${archive_id}"
 fi
 
 if [ "$("${config_checker}" 'DATABASEINSTALLATIONTYPE:Postgres')" = "1" ]
 then
-	set +e
-	postgres_config="$(${FIND} /etc/postgresql -name pg_hba.conf -print 2>/dev/null | ${TAIL} -1)"
-	[ -z "${postgres_config}" ] && postgres_config="$(${FIND} / -name pg_hba.conf -print 2>/dev/null | ${TAIL} -1)"
+        set +e
+        postgres_config="$(${FIND} /etc/postgresql -name pg_hba.conf -print 2>/dev/null | ${TAIL} -1)"
+        [ -z "${postgres_config}" ] && postgres_config="$(${FIND} / -name pg_hba.conf -print 2>/dev/null | ${TAIL} -1)"
 
-	postgres_sql_config="$(${FIND} /etc/postgresql -name postgresql.conf -print 2>/dev/null | ${TAIL} -1)"
-	[ -z "${postgres_sql_config}" ] && postgres_sql_config="$(${FIND} / -name postgresql.conf -print 2>/dev/null | ${GREP} etc | ${TAIL} -1)"
-	set -e
+        postgres_sql_config="$(${FIND} /etc/postgresql -name postgresql.conf -print 2>/dev/null | ${TAIL} -1)"
+        [ -z "${postgres_sql_config}" ] && postgres_sql_config="$(${FIND} / -name postgresql.conf -print 2>/dev/null | ${GREP} etc | ${TAIL} -1)"
+        set -e
 
-	if [ -z "${postgres_config}" ] || [ ! -f "${postgres_config}" ] || [ -z "${postgres_sql_config}" ] || [ ! -f "${postgres_sql_config}" ]
-	then
-		"${ECHO}" "Error: Could not locate PostgreSQL configuration files (pg_hba.conf / postgresql.conf)." >&2
-		exit 1
-	fi
+        if [ -z "${postgres_config}" ] || [ ! -f "${postgres_config}" ] || [ -z "${postgres_sql_config}" ] || [ ! -f "${postgres_sql_config}" ]
+        then
+                "${ECHO}" "Error: Could not locate PostgreSQL configuration files (pg_hba.conf / postgresql.conf)." >&2
+                exit 1
+        fi
 
-	psql_tmpl="${HOME}/services/database/selfmanaged/postgres/live/postgres.psql"
-	if [ ! -r "${psql_tmpl}" ]
-	then
-		"${ECHO}" "Error: PostgreSQL initialization template missing at ${psql_tmpl}" >&2
-		exit 1
-	fi
+        psql_tmpl="${HOME}/services/database/selfmanaged/postgres/live/postgres.psql"
+        if [ ! -r "${psql_tmpl}" ]
+        then
+                "${ECHO}" "Error: PostgreSQL initialization template missing at ${psql_tmpl}" >&2
+                exit 1
+        fi
 
-	case "${DB_N}" in
-		*archive*)
-			;;
-		*)
-			"${SED}" -i '/127\.0\.0\.1/d' "${postgres_config}"
-			"${ECHO}" "hostssl       template1              postgres            127.0.0.1/32         trust" >> "${postgres_config}"
-			;;
-	esac
+        case "${DB_N}" in
+                *archive*)
+                        ;;
+                *)
+                        "${SED}" -i '/127\.0\.0\.1/d' "${postgres_config}"
+                        "${ECHO}" "hostssl       template1              postgres            127.0.0.1/32         trust" >> "${postgres_config}"
+                        ;;
+        esac
 
-	init_dir="${HOME}/runtime/postgres-init"
-	if [ ! -d "${init_dir}" ]
-	then
-		"${MKDIR}" -p "${init_dir}"
-	fi
+        init_dir="${HOME}/runtime/postgres-init"
+        if [ ! -d "${init_dir}" ]
+        then
+                "${MKDIR}" -p "${init_dir}"
+        fi
 
-	if "${GREP}" -q '_archive' "${postgres_config}"
-	then
-		DB_N_original="$(${GREP} -o ' [^ ]*archive[^ ]* ' "${postgres_config}" | "${AWK}" '{print $1}' | "${SORT}" -u | "${TAIL}" -1)"
-	else
-		DB_N_original="$(printf '%s\n' "${DB_N}" | "${SED}" 's/_archive.*//g')"
-	fi
+        if "${GREP}" -q '_archive' "${postgres_config}"
+        then
+                DB_N_original="$(${GREP} -o ' [^ ]*archive[^ ]* ' "${postgres_config}" | "${AWK}" '{print $1}' | "${SORT}" -u | "${TAIL}" -1)"
+        else
+                DB_N_original="$(printf '%s\n' "${DB_N}" | "${SED}" 's/_archive.*//g')"
+        fi
 
-	DB_N="$(printf '%s\n' "${DB_N}" | "${TR}" '[:upper:]' '[:lower:]')"
-	DB_N_original="$(printf '%s\n' "${DB_N_original}" | "${TR}" '[:upper:]' '[:lower:]')"
-	[ -z "${DB_N_original}" ] && DB_N_original="${DB_N}"
+        DB_N="$(printf '%s\n' "${DB_N}" | "${TR}" '[:upper:]' '[:lower:]')"
+        DB_N_original="$(printf '%s\n' "${DB_N_original}" | "${TR}" '[:upper:]' '[:lower:]')"
+        [ -z "${DB_N_original}" ] && DB_N_original="${DB_N}"
 
-	init_psql="${init_dir}/initialiseDB.psql"
-	cleanup_temp_psql()
-	{
-		"${RM}" -f "${init_psql}"
-	}
-	trap cleanup_temp_psql EXIT INT TERM
+        init_psql="${init_dir}/initialiseDB.psql"
 
-	escape_sed_rep()
-	{
-		printf '%s' "${1}" | "${SED}" -e 's/[\\&|]/\\&/g'
-	}
+        escape_sed_rep()
+        {
+                printf '%s' "${1}" | "${SED}" -e 's/[\\&|]/\\&/g'
+        }
 
-	escaped_db_n="$(escape_sed_rep "${DB_N}")"
-	escaped_db_u="$(escape_sed_rep "${DB_U}")"
-	escaped_db_p="$(escape_sed_rep "${DB_P}")"
-	escaped_ip_mask="$(escape_sed_rep "${IP_MASK}")"
+		escaped_db_n="$(escape_sed_rep "${DB_N}")"
+		escaped_db_u="$(escape_sed_rep "${DB_U}")"
+		escaped_db_p="$(escape_sed_rep "${DB_P}")"
+		escaped_ip_mask="$(escape_sed_rep "${IP_MASK}")"
 
-	(
-	umask 077
-	"${CP}" "${psql_tmpl}" "${init_psql}"
-	)
+		(
+        	umask 077
+        	"${CP}" "${psql_tmpl}" "${init_psql}"
+		)
 
-	"${SED}" -i "s|XXXXDB_NXXXX|${escaped_db_n}|g" "${init_psql}"
-	"${SED}" -i "s|XXXXDB_UXXXX|${escaped_db_u}|g" "${init_psql}"
-	"${SED}" -i "s|XXXXDB_PXXXX|${escaped_db_p}|g" "${init_psql}"
-	"${SED}" -i "s|XXXXIP_MASKXXXX|${escaped_ip_mask}|g" "${init_psql}"
 
-	"${SED}" -i "/listen_addresses/c\        listen_addresses = '*'" "${postgres_sql_config}"
-	"${SED}" -i "/^port/c\        port = ${DB_PORT}" "${postgres_sql_config}"
-	"${SED}" -i "/^#port/c\        port = ${DB_PORT}" "${postgres_sql_config}"
-	"${SED}" -i "/^ssl /c\        ssl = on" "${postgres_sql_config}"
-	"${SED}" -i "/^#ssl /c\        ssl = on" "${postgres_sql_config}"
+		"${SED}" -i "s|XXXXDB_NXXXX|${escaped_db_n}|g" "${init_psql}"
+		"${SED}" -i "s|XXXXDB_UXXXX|${escaped_db_u}|g" "${init_psql}"
+		"${SED}" -i "s|XXXXDB_PXXXX|${escaped_db_p}|g" "${init_psql}"
+		"${SED}" -i "s|XXXXIP_MASKXXXX|${escaped_ip_mask}|g" "${init_psql}"
 
-	"${service_runner}" postgresql restart
+		"${SED}" -i "/listen_addresses/c\        listen_addresses = '*'" "${postgres_sql_config}"
+		"${SED}" -i "/^port/c\        port = ${DB_PORT}" "${postgres_sql_config}"
+		"${SED}" -i "/^#port/c\        port = ${DB_PORT}" "${postgres_sql_config}"
+		"${SED}" -i "/^ssl /c\        ssl = on" "${postgres_sql_config}"
+		"${SED}" -i "/^#ssl /c\        ssl = on" "${postgres_sql_config}"
 
-	set +e
-	"${SUDO}" -u postgres "${PSQL}" -h 127.0.0.1 -p "${DB_PORT}" template1 < "${init_psql}" >/dev/null 2>&1
-	psql_exit="$?"
+		"${service_runner}" postgresql restart
 
-	if [ "${psql_exit}" -ne 0 ]
-	then
-		PGPASSWORD="${DB_P}" "${PSQL}" -U "${DB_U}" -h 127.0.0.1 -p "${DB_PORT}" "${DB_N_original}" < "${init_psql}" >/dev/null 2>&1
+		set +e
+		"${SUDO}" -u postgres "${PSQL}" -h 127.0.0.1 -p "${DB_PORT}" template1 < "${init_psql}" >/dev/null 2>&1
 		psql_exit="$?"
-	fi
+		set -e
 
-	if [ "${psql_exit}" -ne 0 ]
-	then
-		PGPASSWORD="${DB_P}" "${PSQL}" -U "${DB_U}" -h 127.0.0.1 -p "${DB_PORT}" "${DB_N}" < "${init_psql}"
-		psql_exit="$?"
-	fi
-	set -e
-
-	if [ "${psql_exit}" -ne 0 ]
-	then
-		"${ECHO}" "Error: Failed to execute PostgreSQL initialization script (exit code ${psql_exit})." >&2
-		exit 1
+		if [ "${psql_exit}" -ne 0 ]
+		then
+        	"${ECHO}" "Error: Failed to execute PostgreSQL initialization script (exit code ${psql_exit})." >&2
+        	exit 1
 	fi
 
 	if [ "${DB_N_original}" = "${DB_N}" ]
 	then
-		"${SED}" -i '/128/d' "${postgres_config}"
-		"${SED}" -i '/template1/d' "${postgres_config}"
-		"${SED}" -i "/${escaped_db_n}/d" "${postgres_config}"
-		{
-			"${ECHO}" "hostssl       template1            ${DB_U}          127.0.0.1/32          scram-sha-256"
-			"${ECHO}" "hostssl       template1            ${DB_U}          ${IP_MASK}/16         scram-sha-256"
-			"${ECHO}" "hostssl       ${DB_N}              ${DB_U}          127.0.0.1/32          scram-sha-256"
-			"${ECHO}" "hostssl       ${DB_N}              ${DB_U}          ${IP_MASK}/16         scram-sha-256"
-			"${ECHO}" "host          ${DB_N}              ${DB_U}_notls    ${IP_MASK}/16         scram-sha-256"
-			} >> "${postgres_config}"
-		else
-			"${SED}" -i "s|${DB_N_original}|${escaped_db_n}|g" "${postgres_config}"
-		fi
-
-		"${service_runner}" postgresql restart
+        "${SED}" -i '/128/d' "${postgres_config}"
+        "${SED}" -i '/template1/d' "${postgres_config}"
+        "${SED}" -i "/${escaped_db_n}/d" "${postgres_config}"
+        {
+                "${ECHO}" "hostssl       template1            ${DB_U}          127.0.0.1/32          scram-sha-256"
+                "${ECHO}" "hostssl       template1            ${DB_U}          ${IP_MASK}/16         scram-sha-256"
+                "${ECHO}" "hostssl       ${DB_N}              ${DB_U}          127.0.0.1/32          scram-sha-256"
+                "${ECHO}" "hostssl       ${DB_N}              ${DB_U}          ${IP_MASK}/16         scram-sha-256"
+                "${ECHO}" "host          ${DB_N}              ${DB_U}_notls    ${IP_MASK}/16         scram-sha-256"
+        } >> "${postgres_config}"
+	else
+        "${SED}" -i "s|${DB_N_original}|${escaped_db_n}|g" "${postgres_config}"
 	fi
 
-	exit 0
+	"${service_runner}" postgresql restart
+fi
+
+exit 0

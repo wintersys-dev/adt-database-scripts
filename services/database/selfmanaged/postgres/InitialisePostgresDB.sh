@@ -36,6 +36,7 @@
 # You should have received a copy of the GNU General Public License
 # along with The Agile Deployment Toolkit.  If not, see <http://gnu.org>.
 ####################################################################################
+set -x
 set -e
 
 # Resolve the server toolkit root directory from /home/homedir.dat
@@ -140,15 +141,6 @@ then
                 exit 1
         fi
 
-        case "${DB_N}" in
-                *archive*)
-                        ;;
-                *)
-                        "${SED}" -i '/127\.0\.0\.1/d' "${postgres_config}"
-                        "${ECHO}" "hostssl       template1              postgres            127.0.0.1/32         trust" >> "${postgres_config}"
-                        ;;
-        esac
-
         init_dir="${HOME}/runtime/postgres-init"
         if [ ! -d "${init_dir}" ]
         then
@@ -173,46 +165,50 @@ then
                 printf '%s' "${1}" | "${SED}" -e 's/[\\&|]/\\&/g'
         }
 
-		escaped_db_n="$(escape_sed_rep "${DB_N}")"
-		escaped_db_u="$(escape_sed_rep "${DB_U}")"
-		escaped_db_p="$(escape_sed_rep "${DB_P}")"
-		escaped_ip_mask="$(escape_sed_rep "${IP_MASK}")"
+escaped_db_n="$(escape_sed_rep "${DB_N}")"
+escaped_db_u="$(escape_sed_rep "${DB_U}")"
+escaped_db_p="$(escape_sed_rep "${DB_P}")"
+escaped_ip_mask="$(escape_sed_rep "${IP_MASK}")"
 
-		(
-        	umask 077
-        	"${CP}" "${psql_tmpl}" "${init_psql}"
-		)
+(
+        umask 077
+        "${CP}" "${psql_tmpl}" "${init_psql}"
+)
 
 
-		"${SED}" -i "s|XXXXDB_NXXXX|${escaped_db_n}|g" "${init_psql}"
-		"${SED}" -i "s|XXXXDB_UXXXX|${escaped_db_u}|g" "${init_psql}"
-		"${SED}" -i "s|XXXXDB_PXXXX|${escaped_db_p}|g" "${init_psql}"
-		"${SED}" -i "s|XXXXIP_MASKXXXX|${escaped_ip_mask}|g" "${init_psql}"
+"${SED}" -i "s|XXXXDB_NXXXX|${escaped_db_n}|g" "${init_psql}"
+"${SED}" -i "s|XXXXDB_UXXXX|${escaped_db_u}|g" "${init_psql}"
+"${SED}" -i "s|XXXXDB_PXXXX|${escaped_db_p}|g" "${init_psql}"
+"${SED}" -i "s|XXXXIP_MASKXXXX|${escaped_ip_mask}|g" "${init_psql}"
 
-		"${SED}" -i "/listen_addresses/c\        listen_addresses = '*'" "${postgres_sql_config}"
-		"${SED}" -i "/^port/c\        port = ${DB_PORT}" "${postgres_sql_config}"
-		"${SED}" -i "/^#port/c\        port = ${DB_PORT}" "${postgres_sql_config}"
-		"${SED}" -i "/^ssl /c\        ssl = on" "${postgres_sql_config}"
-		"${SED}" -i "/^#ssl /c\        ssl = on" "${postgres_sql_config}"
+"${SED}" -i "/listen_addresses/c\        listen_addresses = '*'" "${postgres_sql_config}"
+"${SED}" -i "/^port/c\        port = ${DB_PORT}" "${postgres_sql_config}"
+"${SED}" -i "/^#port/c\        port = ${DB_PORT}" "${postgres_sql_config}"
+"${SED}" -i "/^ssl /c\        ssl = on" "${postgres_sql_config}"
+"${SED}" -i "/^#ssl /c\        ssl = on" "${postgres_sql_config}"
 
-		"${service_runner}" postgresql restart
+"${ECHO}" "hostssl    postgres             template1             127.0.0.1/32            trust #BOOTSTRAP" >> ${postgres_config}
 
-		set +e
-		"${SUDO}" -u postgres "${PSQL}" -h 127.0.0.1 -p "${DB_PORT}" template1 < "${init_psql}" >/dev/null 2>&1
-		psql_exit="$?"
-		set -e
+"${service_runner}" postgresql restart
 
-		if [ "${psql_exit}" -ne 0 ]
-		then
-        	"${ECHO}" "Error: Failed to execute PostgreSQL initialization script (exit code ${psql_exit})." >&2
-        	exit 1
-	fi
+set +e
+/usr/bin/sudo -u postgres "${PSQL}" -h 127.0.0.1  -p 2035 template1 < "${init_psql}"
+psql_exit="$?"
+exit
+set -e
 
-	if [ "${DB_N_original}" = "${DB_N}" ]
-	then
+if [ "${psql_exit}" -ne 0 ]
+then
+        "${ECHO}" "Error: Failed to execute PostgreSQL initialization script (exit code ${psql_exit})." >&2
+        exit 1
+fi
+
+if [ "${DB_N_original}" = "${DB_N}" ]
+then
         "${SED}" -i '/128/d' "${postgres_config}"
         "${SED}" -i '/template1/d' "${postgres_config}"
         "${SED}" -i "/${escaped_db_n}/d" "${postgres_config}"
+        "${SED}" -i "/#BOOTSTRAP/d" ${postgres_config}
         {
                 "${ECHO}" "hostssl       template1            ${DB_U}          127.0.0.1/32          scram-sha-256"
                 "${ECHO}" "hostssl       template1            ${DB_U}          ${IP_MASK}/16         scram-sha-256"
@@ -220,11 +216,11 @@ then
                 "${ECHO}" "hostssl       ${DB_N}              ${DB_U}          ${IP_MASK}/16         scram-sha-256"
                 "${ECHO}" "host          ${DB_N}              ${DB_U}_notls    ${IP_MASK}/16         scram-sha-256"
         } >> "${postgres_config}"
-	else
+else
         "${SED}" -i "s|${DB_N_original}|${escaped_db_n}|g" "${postgres_config}"
-	fi
+fi
 
-	"${service_runner}" postgresql restart
+"${service_runner}" postgresql restart
 fi
 
 exit 0

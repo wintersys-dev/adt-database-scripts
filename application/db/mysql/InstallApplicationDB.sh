@@ -79,7 +79,7 @@ BUILD_ARCHIVE_CHOICE="$("${extract_config_value_script}" 'BUILDARCHIVECHOICE')"
 
 if ! "${customise_my_sql_by_application_script}"
 then
-        "${ECHO}" "WARNING: EnforceEngineType.sh completed with errors (exit code: $?)." >&2
+        "${ECHO}" "WARNING: CustomiseMySQLByApplication.sh completed with errors (exit code: $?)." >&2
 fi
 
 if [ -f ${HOME}/backups/installDB/${WEBSITE_NAME}DB.sql ]

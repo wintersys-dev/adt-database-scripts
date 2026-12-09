@@ -1,0 +1,18 @@
+-- 1. Create your application database (owned by akmadmin)
+CREATE DATABASE app_db;
+
+-- 2. Prevent any user from connecting to this DB unless explicitly granted
+REVOKE ALL ON DATABASE app_db FROM PUBLIC;
+
+-- 3. Create the restricted user idempotently
+DO
+$$
+BEGIN
+   CREATE USER app_user WITH ENCRYPTED PASSWORD 'StrongPasswordHere' NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION;
+EXCEPTION WHEN duplicate_object THEN
+   RAISE NOTICE 'User already exists, skipping.';
+END
+$$;
+
+-- 4. Allow the user to connect to ONLY this database
+GRANT CONNECT ON DATABASE app_db TO app_user;

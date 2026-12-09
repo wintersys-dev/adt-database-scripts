@@ -9,8 +9,9 @@ DROP DATABASE IF EXISTS adt_ops;
 CREATE DATABASE adt_ops WITH OWNER XXXXDB_UXXXX ENCODING 'UTF8' LC_COLLATE = 'C.UTF-8' LC_CTYPE = 'C.UTF-8' TEMPLATE template0;
 GRANT ALL PRIVILEGES on DATABASE adt_ops to XXXXDB_UXXXX;
 
-
 \c adt_ops
+
+
 CREATE SCHEMA IF NOT EXISTS adt_ops AUTHORIZATION XXXXDB_UXXXX;
 GRANT ALL PRIVILEGES ON SCHEMA adt_ops TO XXXXDB_UXXXX;
 
@@ -22,6 +23,10 @@ CREATE TABLE IF NOT EXISTS adt_task_locks (
 );
 
 CREATE INDEX IF NOT EXISTS idx_adt_task_locks_expires_at ON adt_task_locks (expires_at);
+
+GRANT USAGE ON SCHEMA public TO XXXXDB_UXXXX;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE adt_task_locks TO XXXXDB_UXXXX;
+
 
 CREATE TABLE IF NOT EXISTS adt_ops.adt_filesystem_delta_index (
     id BIGSERIAL PRIMARY KEY,
@@ -35,6 +40,9 @@ CREATE TABLE IF NOT EXISTS adt_ops.adt_filesystem_delta_index (
 
 CREATE INDEX IF NOT EXISTS idx_adt_fs_idx_lookup
     ON adt_ops.adt_filesystem_delta_index (bucket_type, id);
+
+GRANT USAGE ON SCHEMA public TO XXXXDB_UXXXX;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE adt_filesystem_delta_index TO XXXXDB_UXXXX;
 
 
 

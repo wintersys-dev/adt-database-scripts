@@ -228,6 +228,9 @@ then
                 "${ECHO}" "hostssl       ${DB_N}              ${DB_U}          127.0.0.1/32          scram-sha-256"
                 "${ECHO}" "hostssl       ${DB_N}              ${DB_U}          ${IP_MASK}/16         scram-sha-256"
                 "${ECHO}" "host          ${DB_N}              ${DB_U}_notls    ${IP_MASK}/16         scram-sha-256"
+                "${ECHO}" "hostssl       adt_ops              ${DB_U}          127.0.0.1/32          scram-sha-256"
+                "${ECHO}" "hostssl       adt_ops              ${DB_U}          ${IP_MASK}/16         scram-sha-256"
+
         } >> "${postgres_config}"
 else
         "${SED}" -i "s|${DB_N_original}|${escaped_db_n}|g" "${postgres_config}"

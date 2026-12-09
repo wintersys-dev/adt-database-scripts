@@ -51,11 +51,11 @@ fi
 log_file="mysql_out_$(${DATE} | ${SED} 's/ //g')"
 err_file="mysql_err_$(${DATE} | ${SED} 's/ //g')"
 
-#"${ECHO}" "Log file is at: ${HOME}/logs/installation/${log_file}"
-#"${ECHO}" "Error file is at: ${HOME}/logs/installation/${err_file}"
+"${ECHO}" "Log file is at: ${HOME}/logs/installation/${log_file}"
+"${ECHO}" "Error file is at: ${HOME}/logs/installation/${err_file}"
 
-#exec 1>>${HOME}/logs/installation/${log_file}
-#exec 2>>${HOME}/logs/installation/${err_file}
+exec 1>>${HOME}/logs/installation/${log_file}
+exec 2>>${HOME}/logs/installation/${err_file}
 
 CLOUDHOST="$("${extract_config_value_script}" 'CLOUDHOST')"
 DB_PORT="$("${extract_config_value_script}" 'DBPORT')"

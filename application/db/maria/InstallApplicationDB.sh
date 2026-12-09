@@ -76,7 +76,11 @@ DB_N="$("${extract_config_value_script}" 'DBNAME')"
 
 BUILD_ARCHIVE_CHOICE="$("${extract_config_value_script}" 'BUILDARCHIVECHOICE')"
 
-"${customise_maria_by_application_script}"
+
+if ! "${customise_maria_by_application_script}"
+then
+        "${ECHO}" "WARNING: CustomiseMariaByApplication.sh completed with errors (exit code: $?)." >&2
+fi
 
 if [ -f ${HOME}/backups/installDB/${WEBSITE_NAME}DB.sql ]
 then

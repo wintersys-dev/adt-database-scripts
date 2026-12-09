@@ -1,4 +1,3 @@
-cat In*App*sh
 #!/bin/sh
 #: Name:        InstallApplicationDB.sh
 #: Purpose:     Wintersys Agile Deployment Toolkit script (InstallApplicationDB.sh).

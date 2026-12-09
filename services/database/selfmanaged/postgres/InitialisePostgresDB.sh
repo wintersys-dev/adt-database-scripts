@@ -192,15 +192,25 @@ escaped_ip_mask="$(escape_sed_rep "${IP_MASK}")"
 "${service_runner}" postgresql restart
 
 set +e
-/usr/bin/sudo -u postgres "${PSQL}" -h 127.0.0.1  -p 2035 template1 < "${init_psql}"
+/usr/bin/sudo -u postgres "${PSQL}" -h 127.0.0.1  -p "${DB_PORT}" template1 < "${init_psql}"
 psql_exit="$?"
-exit
 set -e
 
 if [ "${psql_exit}" -ne 0 ]
 then
         "${ECHO}" "Error: Failed to execute PostgreSQL initialization script (exit code ${psql_exit})." >&2
         exit 1
+else 
+        set +e
+        /usr/bin/sudo -u postgres "${PSQL}" -h 127.0.0.1  -p "${DB_PORT}" template1 < "ALTER USER postgres NOLOGIN;"
+        psql_exit="$?"
+        set -e
+
+        if [ "${psql_exit}" -ne 0 ]
+        then
+                "${ECHO}" "Error: Failed to set postgres user to NOLOGIN (exit code ${psql_exit})." >&2
+                exit 1
+        fi
 fi
 
 if [ "${DB_N_original}" = "${DB_N}" ]

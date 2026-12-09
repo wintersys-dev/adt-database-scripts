@@ -208,8 +208,11 @@ else
 
         if [ "${psql_exit}" -ne 0 ]
         then
+                "${SED}" -i "/#BOOTSTRAP/d" ${postgres_config}
                 "${ECHO}" "Error: Failed to set postgres user to NOLOGIN (exit code ${psql_exit})." >&2
                 exit 1
+        else 
+                "${SED}" -i "/#BOOTSTRAP/d" ${postgres_config}
         fi
 fi
 
@@ -218,7 +221,6 @@ then
         "${SED}" -i '/128/d' "${postgres_config}"
         "${SED}" -i '/template1/d' "${postgres_config}"
         "${SED}" -i "/${escaped_db_n}/d" "${postgres_config}"
-        "${SED}" -i "/#BOOTSTRAP/d" ${postgres_config}
         {
                 "${ECHO}" "hostssl       template1            ${DB_U}          127.0.0.1/32          scram-sha-256"
                 "${ECHO}" "hostssl       template1            ${DB_U}          ${IP_MASK}/16         scram-sha-256"

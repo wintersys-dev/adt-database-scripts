@@ -113,11 +113,13 @@ user_psql="${init_dir}/initialiseDB-user.psql"
 db_psql="${init_dir}/initialiseDB.psql"
 
 # Always purge temporary SQL files containing plaintext credentials on exit
-#cleanup_temp_sql()
-#{
-#       "${RM}" -f "${user_psql}" "${db_psql}"
-#}
-#trap cleanup_temp_sql EXIT INT TERM
+cleanup_temp_sql()
+{
+        "${RM}" -f "${user_psql}" "${db_psql}"
+        "${config_storer}" 'DBUSERNAMEsuper' 
+        "${config_storer}" 'DBPASSWORDsuper' 
+}
+trap cleanup_temp_sql EXIT INT TERM
 
 
 (

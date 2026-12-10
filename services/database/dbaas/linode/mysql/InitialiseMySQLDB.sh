@@ -120,20 +120,27 @@ cleanup_and_finalize()
 trap cleanup_and_finalize EXIT INT TERM
 
 
-"${SED}" -i "s|XXXXDB_UXXXX|${DB_U}|g" "${db_psql}"
-"${SED}" -i "s|XXXXDB_PXXXX|${DB_P}|g" "${db_psql}"
-"${SED}" -i "s|XXXXDB_NXXXX|${DB_N}|g" "${db_psql}"
-"${SED}" -i "s|XXXXDB_UXXXX|${DB_U}|g" "${user_psql}"
-"${SED}" -i "s|XXXXDB_PXXXX|${DB_P}|g" "${user_psql}"
-"${SED}" -i "s|XXXXDB_NXXXX|${DB_N}|g" "${user_psql}"
+(
+        umask 077
+        "${CP}" "${user_tmpl}" "${user_sql}"
+        "${CP}" "${db_tmpl}" "${db_sql}"
+)
 
 
-if ! "${db_connector}" "dbaas-init" "notraw" "defaultdb" < "${user_psql}"
+"${SED}" -i "s|XXXXDB_UXXXX|${DB_U}|g" "${db_sql}"
+"${SED}" -i "s|XXXXDB_PXXXX|${DB_P}|g" "${db_sql}"
+"${SED}" -i "s|XXXXDB_NXXXX|${DB_N}|g" "${db_sql}"
+"${SED}" -i "s|XXXXDB_UXXXX|${DB_U}|g" "${user_sql}"
+"${SED}" -i "s|XXXXDB_PXXXX|${DB_P}|g" "${user_sql}"
+"${SED}" -i "s|XXXXDB_NXXXX|${DB_N}|g" "${user_sql}"
+
+
+if ! "${db_connector}" "dbaas-init" "notraw" "defaultdb" < "${user_sql}"
 then
         ${ECHO} "dbaas-init PSQL 1 execution had errors, continuing anyway..." >&2
 fi
 
-if ! "${db_connector}" "dbaas-init" "notraw" "defaultdb" < "${db_psql}"
+if ! "${db_connector}" "dbaas-init" "notraw" "defaultdb" < "${db_sql}"
 then
         ${ECHO} "dbaas-init PSQL 2 execution had errors, continuing anyway..." >&2
 fi

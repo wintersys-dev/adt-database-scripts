@@ -85,7 +85,7 @@ DB_U="$("${config_extractor}" 'DBUSERNAME')"
 DB_P="$("${config_extractor}" 'DBPASSWORD')"
 DB_N="$("${config_extractor}" 'DBNAME')"
 DB_U_super="$("${config_extractor}" 'DBUSERNAMEsuper')"
-DB_P_super="$("${config_extractor}" 'DBPASSWORDsuper')"
+DB_P_super="$("${config_extractor}" 'DBPASSWORDsuper')" 
 set -e
 
 if [ -z "${HOST}" ] || [ -z "${DB_U}" ] || [ -z "${DB_P}" ] || [ -z "${DB_N}" ] || [ -z "${DB_U_super}" ] || [ -z "${DB_P_super}" ]

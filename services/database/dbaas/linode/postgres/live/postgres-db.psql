@@ -17,7 +17,7 @@ CREATE TABLE IF NOT EXISTS adt_task_locks (
 
 CREATE INDEX IF NOT EXISTS idx_adt_task_locks_expires_at ON adt_task_locks (expires_at);
 
-CREATE TABLE IF NOT EXISTS adt_ops.adt_filesystem_delta_index (
+CREATE TABLE IF NOT EXISTS adt_filesystem_delta_index (
     id BIGSERIAL PRIMARY KEY,
     bucket_type VARCHAR(64) NOT NULL,
     source_node VARCHAR(128) NOT NULL,
@@ -28,5 +28,5 @@ CREATE TABLE IF NOT EXISTS adt_ops.adt_filesystem_delta_index (
 );
 
 CREATE INDEX IF NOT EXISTS idx_adt_fs_idx_lookup
-    ON adt_ops.adt_filesystem_delta_index (bucket_type, id);
+    ON adt_filesystem_delta_index (bucket_type, id);
 

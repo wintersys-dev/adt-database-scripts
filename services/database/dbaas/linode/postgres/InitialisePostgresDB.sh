@@ -129,10 +129,10 @@ db_psql="${init_dir}/initialiseDB.psql"
 
 "${SED}" -i "s|XXXXDB_UXXXX|${DB_U}|g" "${db_psql}"
 "${SED}" -i "s|XXXXDB_PXXXX|${DB_P}|g" "${db_psql}"
-"${SED}" -i "s|XXXXHOSTXXXX|${DB_N}|g" "${db_psql}"
+"${SED}" -i "s|XXXXDB_NXXXX|${DB_N}|g" "${db_psql}"
 "${SED}" -i "s|XXXXDB_UXXXX|${DB_U}|g" "${user_psql}"
 "${SED}" -i "s|XXXXDB_PXXXX|${DB_P}|g" "${user_psql}"
-"${SED}" -i "s|XXXXHOSTXXXX|${DB_N}|g" "${user_psql}"
+"${SED}" -i "s|XXXXDB_NXXXX|${DB_N}|g" "${user_psql}"
 
 
 if ! "${db_connector}" "dbaas-init" "notraw" "defaultdb" < "${user_psql}" 

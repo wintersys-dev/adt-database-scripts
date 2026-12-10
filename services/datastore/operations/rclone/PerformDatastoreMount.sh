@@ -117,7 +117,7 @@ fi
 host_base=$("${GREP}" ^endpoint "$cfg_file" | "${AWK}" -F'=' '{print $NF}' | "${TR}" -d ' ')
 
 set +e
-check_output="$(retry_command ${RCLONE} --config "$cfg_file" --s3-endpoint "$host_base" ls s3: 2>/dev/null)"
+check_output="$(retry_command ${RCLONE} --config "$cfg_file" --s3-endpoint "$host_base" lsd s3:${datastore_to_mount} 2>/dev/null)"
 check_status=$?
 
 if [ $check_status -ne 0 ] || [ -z "$check_output" ]

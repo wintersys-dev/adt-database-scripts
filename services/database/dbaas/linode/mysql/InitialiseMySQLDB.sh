@@ -42,19 +42,19 @@ set -e
 # Resolve the server toolkit root directory from /home/homedir.dat
 if [ -r /home/homedir.dat ]
 then
-	HOME="$(cat /home/homedir.dat)"
-	[ -r "${HOME}/utilities/config/Environment.sh" ] && . "${HOME}/utilities/config/Environment.sh"
+        HOME="$(cat /home/homedir.dat)"
+        [ -r "${HOME}/utilities/config/Environment.sh" ] && . "${HOME}/utilities/config/Environment.sh"
 
-	if [ "${1}" = "-h" ] || [ "${1}" = "--help" ]
-	then
-		"${GREP:-grep}" '^#:' "$0" | "${CUT:-cut}" -c 4-
-		exit 0
-	fi
+        if [ "${1}" = "-h" ] || [ "${1}" = "--help" ]
+        then
+                "${GREP:-grep}" '^#:' "$0" | "${CUT:-cut}" -c 4-
+                exit 0
+        fi
 
-	export HOME
+        export HOME
 else
-	"${ECHO}" "Application framework configuration file missing at /home/homedir.dat" >&2
-	exit 1
+        "${ECHO}" "Application framework configuration file missing at /home/homedir.dat" >&2
+        exit 1
 fi
 
 extract_config_value_script="${HOME}/utilities/config/ExtractConfigValue.sh"
@@ -64,8 +64,8 @@ connect_to_my_sqldb_script="${HOME}/utilities/remote/ConnectToMySQLDB.sh"
 
 if [ -z "${HOME}" ] || [ ! -d "${HOME}" ]
 then
-	"${ECHO}" "Error: Resolved HOME directory '${HOME}' is invalid." >&2
-	exit 1
+        "${ECHO}" "Error: Resolved HOME directory '${HOME}' is invalid." >&2
+        exit 1
 fi
 
 config_extractor="${extract_config_value_script}"
@@ -76,58 +76,37 @@ db_connector="${connect_to_my_sqldb_script}"
 set +e
 if [ "$("${config_checker}" 'DATABASEINSTALLATIONTYPE:DBaaS')" = "1" ]
 then
-	HOST="$("${config_extractor}" 'DBIDENTIFIER')"
+        HOST="$("${config_extractor}" 'DBIDENTIFIER')"
 else
-	HOST="$("${config_extractor}" 'MYPUBLICIP')"
+        HOST="$("${config_extractor}" 'MYPUBLICIP')"
 fi
 
 DB_U="$("${config_extractor}" 'DBUSERNAME')"
 DB_P="$("${config_extractor}" 'DBPASSWORD')"
 DB_N="$("${config_extractor}" 'DBNAME')"
+DB_U_super="$("${config_extractor}" 'DBUSERNAMEsuper')"
+DB_P_super="$("${config_extractor}" 'DBPASSWORDsuper')"
 set -e
 
-if [ -z "${HOST}" ] || [ -z "${DB_U}" ] || [ -z "${DB_P}" ] || [ -z "${DB_N}" ]
+if [ -z "${HOST}" ] || [ -z "${DB_U}" ] || [ -z "${DB_P}" ] || [ -z "${DB_N}" ] || [ -z "${DB_U_super}" ] || [ -z "${DB_P_super}" ]
 then
-	"${ECHO}" "Error: Required database parameters (HOST, DBUSERNAME, DBPASSWORD, or DBNAME) are missing." >&2
-	exit 1
+        "${ECHO}" "Error: Required database parameters (HOST, DBUSERNAME, DBPASSWORD, DBNAME, DB_U_super  or DB_P_super) are missing." >&2
+        exit 1
 fi
-
-# Split "<admin>:::<app>" credential pairs using pure POSIX parameter expansion
-case "${DB_U}" in
-	*::*)
-		DB_U1="${DB_U%:::*}"
-		DB_U2="${DB_U#*:::}"
-		;;
-	*)
-		DB_U1="${DB_U}"
-		DB_U2="${DB_U}"
-		;;
-esac
-
-case "${DB_P}" in
-	*::*)
-		DB_P1="${DB_P%:::*}"
-		DB_P2="${DB_P#*:::}"
-		;;
-	*)
-		DB_P1="${DB_P}"
-		DB_P2="${DB_P}"
-		;;
-esac
 
 user_tmpl="${HOME}/services/database/dbaas/linode/mysql/live/mysql-user.sql"
 db_tmpl="${HOME}/services/database/dbaas/linode/mysql/live/mysql-db.sql"
 
 if [ ! -r "${user_tmpl}" ] || [ ! -r "${db_tmpl}" ]
 then
-	"${ECHO}" "Error: MySQL initialization SQL templates missing at ${user_tmpl} / ${db_tmpl}" >&2
-	exit 1
+        "${ECHO}" "Error: MySQL initialization SQL templates missing at ${user_tmpl} / ${db_tmpl}" >&2
+        exit 1
 fi
 
 init_dir="${HOME}/runtime/mysql-init"
 if [ ! -d "${init_dir}" ]
 then
-	"${MKDIR}" -p "${init_dir}"
+        "${MKDIR}" -p "${init_dir}"
 fi
 
 user_sql="${init_dir}/initialiseDB-user.sql"
@@ -136,47 +115,33 @@ db_sql="${init_dir}/initialiseDB.sql"
 # Always ensure final application credentials are persisted and temp SQL files are purged on exit
 cleanup_and_finalize()
 {
-	"${RM}" -f "${user_sql}" "${db_sql}"
-	"${config_storer}" 'DBUSERNAME' "${DB_U2}"
-	"${config_storer}" 'DBPASSWORD' "${DB_P2}"
+        "${RM}" -f "${user_sql}" "${db_sql}"
+        "${config_storer}" 'DBUSERNAMEsuper' 
+        "${config_storer}" 'DBPASSWORDsuper'
 }
 trap cleanup_and_finalize EXIT INT TERM
 
-# Escape sed replacement special characters (&, \, and delimiter |)
-escape_sed_rep()
-{
-	printf '%s' "${1}" | "${SED}" -e 's/[\\&|]/\\&/g'
-}
 
-escaped_u2="$(escape_sed_rep "${DB_U2}")"
-escaped_p2="$(escape_sed_rep "${DB_P2}")"
-escaped_n="$(escape_sed_rep "${DB_N}")"
-escaped_host="$(escape_sed_rep "${HOST}")"
+"${SED}" -i "s|XXXXDB_UXXXX|${DB_U}|g" "${db_psql}"
+"${SED}" -i "s|XXXXDB_PXXXX|${DB_P}|g" "${db_psql}"
+"${SED}" -i "s|XXXXDB_NXXXX|${DB_N}|g" "${db_psql}"
+"${SED}" -i "s|XXXXDB_UXXXX|${DB_U}|g" "${user_psql}"
+"${SED}" -i "s|XXXXDB_PXXXX|${DB_P}|g" "${user_psql}"
+"${SED}" -i "s|XXXXDB_NXXXX|${DB_N}|g" "${user_psql}"
 
-(
-umask 077
-"${CP}" "${user_tmpl}" "${user_sql}"
-"${CP}" "${db_tmpl}" "${db_sql}"
-)
 
-"${SED}" -i "s|XXXXDB_UXXXX|${escaped_u2}|g" "${db_sql}"
-"${SED}" -i "s|XXXXDB_NXXXX|${escaped_n}|g" "${db_sql}"
-"${SED}" -i "s|XXXXHOSTXXXX|${escaped_host}|g" "${db_sql}"
-"${SED}" -i "s|XXXXDB_UXXXX|${escaped_u2}|g" "${user_sql}"
-"${SED}" -i "s|XXXXDB_PXXXX|${escaped_p2}|g" "${user_sql}"
-
-# Temporarily store DBaaS admin credentials to provision user and database
-"${config_storer}" 'DBUSERNAME' "${DB_U1}"
-"${config_storer}" 'DBPASSWORD' "${DB_P1}"
-
-if ! "${db_connector}" "dbaas-init" "no" "no" < "${user_sql}" 
+if ! "${db_connector}" "dbaas-init" "notraw" "defaultdb" < "${user_psql}"
 then
-    ${ECHO} "dbaas-init SQL 1 execution had errors, continuing anyway..." >&2
+        ${ECHO} "dbaas-init PSQL 1 execution had errors, continuing anyway..." >&2
 fi
 
-if ! "${db_connector}" "dbaas-init" "no" "no" < "${db_sql}"
+if ! "${db_connector}" "dbaas-init" "notraw" "defaultdb" < "${db_psql}"
 then
-    ${ECHO} "dbaas-init SQL 2 execution had errors, continuing anyway..." >&2
+        ${ECHO} "dbaas-init PSQL 2 execution had errors, continuing anyway..." >&2
 fi
+
+#clear the super user credentials for security reasons
+"${config_storer}" 'DBUSERNAMEsuper' 
+"${config_storer}" 'DBPASSWORDsuper'
 
 exit 0

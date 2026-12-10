@@ -116,8 +116,6 @@ db_sql="${init_dir}/initialiseDB.sql"
 cleanup_and_finalize()
 {
         "${RM}" -f "${user_sql}" "${db_sql}"
-        "${config_storer}" 'DBUSERNAMEsuper' 
-        "${config_storer}" 'DBPASSWORDsuper'
 }
 trap cleanup_and_finalize EXIT INT TERM
 

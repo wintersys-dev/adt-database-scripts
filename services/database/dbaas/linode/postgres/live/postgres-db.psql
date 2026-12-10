@@ -30,8 +30,3 @@ CREATE TABLE IF NOT EXISTS adt_ops.adt_filesystem_delta_index (
 CREATE INDEX IF NOT EXISTS idx_adt_fs_idx_lookup
     ON adt_ops.adt_filesystem_delta_index (bucket_type, id);
 
-
-
-
--- 4. Allow the user to connect to ONLY this database
-GRANT CONNECT ON DATABASE app_db TO app_user;

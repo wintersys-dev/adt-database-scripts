@@ -139,15 +139,15 @@ cleanup_temp_sql()
 trap cleanup_temp_sql EXIT INT TERM
 
 # Escape sed replacement special characters (&, \, and delimiter |)
-escape_sed_rep()
-{
-	printf '%s' "${1}" | "${SED}" -e 's/[\\&|]/\\&/g'
-}
+#escape_sed_rep()
+#{
+#	printf '%s' "${1}" | "${SED}" -e 's/[\\&|]/\\&/g'
+#}
 
-escaped_u2="$(escape_sed_rep "${DB_U2}")"
-escaped_p2="$(escape_sed_rep "${DB_P2}")"
-escaped_n="$(escape_sed_rep "${DB_N}")"
-escaped_host="$(escape_sed_rep "${HOST}")"
+#escaped_u2="$(escape_sed_rep "${DB_U2}")"
+#escaped_p2="$(escape_sed_rep "${DB_P2}")"
+#escaped_n="$(escape_sed_rep "${DB_N}")"
+#escaped_host="$(escape_sed_rep "${HOST}")"
 
 (
 umask 077
@@ -155,11 +155,15 @@ umask 077
 "${CP}" "${db_tmpl}" "${db_psql}"
 )
 
-"${SED}" -i "s|XXXXDB_UXXXX|${escaped_u2}|g" "${db_psql}"
-"${SED}" -i "s|XXXXDB_NXXXX|${escaped_n}|g" "${db_psql}"
-"${SED}" -i "s|XXXXHOSTXXXX|${escaped_host}|g" "${db_psql}"
-"${SED}" -i "s|XXXXDB_UXXXX|${escaped_u2}|g" "${user_psql}"
-"${SED}" -i "s|XXXXDB_PXXXX|${escaped_p2}|g" "${user_psql}"
+
+
+"${SED}" -i "s|XXXXDB_UXXXX|${DB_U}|g" "${db_psql}"
+"${SED}" -i "s|XXXXDB_NXXXX|${DB_P}|g" "${db_psql}"
+"${SED}" -i "s|XXXXHOSTXXXX|${DB_N}|g" "${db_psql}"
+"${SED}" -i "s|XXXXDB_UXXXX|${DB_U}|g" "${user_psql}"
+"${SED}" -i "s|XXXXDB_PXXXX|${DB_P}|g" "${user_psql}"
+"${SED}" -i "s|XXXXHOSTXXXX|${DB_N}|g" "${user_psql}"
+
 
 if ! "${db_connector}" "dbaas-init" "notraw" "defaultdb" < "${user_psql}" 
 then

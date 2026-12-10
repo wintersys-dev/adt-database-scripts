@@ -83,8 +83,8 @@ then
 		DB_N="${override_db}"
 	fi
 
-	DB_U_super="$("${extract_config_value_script}" 'DBUSERNAMESUPER')"
-	DB_P_super="$("${extract_config_value_script}" 'DBPASSWORDSUPER')"
+	DB_U_super="$("${config_extractor}" 'DBUSERNAMEsuper')"
+	DB_P_super="$("${config_extractor}" 'DBPASSWORDsuper')"
 
 	if [ "${DB_U_super}" != "" ] && [ "${DB_P_super}" != "" ] 
 	then

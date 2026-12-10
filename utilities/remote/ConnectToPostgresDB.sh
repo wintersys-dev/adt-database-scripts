@@ -53,6 +53,8 @@ DB_U="$("${extract_config_value_script}" 'DBUSERNAME')"
 DB_P="$("${extract_config_value_script}" 'DBPASSWORD')"
 DB_N="$("${extract_config_value_script}" 'DBNAME' | "${TR}" '[:upper:]' '[:lower:]')"
 
+
+
 if [ "$(${ECHO} ${sql_command} | ${GREP} -i 'CREATE DATABASE')" != "" ] || [ "$("${ECHO}" ${sql_command} | "${GREP}" -i 'DROP DATABASE')" != "" ]
 then
 	DB_N="template1"
@@ -81,15 +83,24 @@ then
 		DB_N="${override_db}"
 	fi
 
-	sql_command=""
-	if [ "$(${ECHO} ${DB_U} | ${GREP} ':::')" != "" ]
+	DB_U_super="$("${extract_config_value_script}" 'DBUSERNAMESUPER')"
+	DB_P_super="$("${extract_config_value_script}" 'DBPASSWORDSUPER')"
+
+	if [ "${DB_U_super}" != "" ] && [ "${DB_P_super}" != "" ] 
 	then
-		DB_U="$(${ECHO} ${DB_U} | ${SED} 's/:::/ /g' | "${AWK}" '{print $1}')"
+		DB_U="${DB_U_super}"
+		DB_P="${DB_P_super}"
 	fi
-	if [ "$(${ECHO} ${DB_P} | ${GREP} ':::')" != "" ]
-	then
-		DB_P="$(${ECHO} ${DB_P} | ${SED} 's/:::/ /g' | "${AWK}" '{print $1}')"
-	fi
+
+	#sql_command=""
+	#if [ "$(${ECHO} ${DB_U} | ${GREP} ':::')" != "" ]
+	#then
+#		DB_U="$(${ECHO} ${DB_U} | ${SED} 's/:::/ /g' | "${AWK}" '{print $1}')"
+#	fi
+#	if [ "$(${ECHO} ${DB_P} | ${GREP} ':::')" != "" ]
+#	then
+#		DB_P="$(${ECHO} ${DB_P} | ${SED} 's/:::/ /g' | "${AWK}" '{print $1}')"
+#	fi
 fi
 
 DB_PORT="$("${extract_config_value_script}" 'DBPORT')"

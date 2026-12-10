@@ -84,32 +84,34 @@ fi
 DB_U="$("${config_extractor}" 'DBUSERNAME')"
 DB_P="$("${config_extractor}" 'DBPASSWORD')"
 DB_N="$("${config_extractor}" 'DBNAME')"
+DB_U_super="$("${config_extractor}" 'DBUSERNAME_super')"
+DB_P_super="$("${config_extractor}" 'DBUSERNAME_super')"
 set -e
 
-if [ -z "${HOST}" ] || [ -z "${DB_U}" ] || [ -z "${DB_P}" ] || [ -z "${DB_N}" ]
+if [ -z "${HOST}" ] || [ -z "${DB_U}" ] || [ -z "${DB_P}" ] || [ -z "${DB_N}" ] || [ -z "${DB_U_super}" ] || [ -z "${DB_P_super}" ]
 then
-	"${ECHO}" "Error: Required database parameters (HOST, DBUSERNAME, DBPASSWORD, or DBNAME) are missing." >&2
+	"${ECHO}" "Error: Required database parameters (HOST, DBUSERNAME, DBPASSWORD, DBNAME, DB_U_super  or DB_P_super) are missing." >&2
 	exit 1
 fi
 
 # Extract application role/password from "<admin>:::<app>" credential pairs using pure POSIX expansion
-case "${DB_U}" in
-	*::*)
-		DB_U2="${DB_U#*:::}"
-		;;
-	*)
-		DB_U2="${DB_U}"
-		;;
-esac
+#case "${DB_U}" in
+#	*::*)
+#		DB_U2="${DB_U#*:::}"
+#		;;
+#	*)
+#		DB_U2="${DB_U}"
+#		;;
+#esac
 
-case "${DB_P}" in
-	*::*)
-		DB_P2="${DB_P#*:::}"
-		;;
-	*)
-		DB_P2="${DB_P}"
-		;;
-esac
+#case "${DB_P}" in
+#	*::*)
+#		DB_P2="${DB_P#*:::}"
+#		;;
+#	*)
+#		DB_P2="${DB_P}"
+#		;;
+#esac
 
 user_tmpl="${HOME}/services/database/dbaas/linode/postgres/live/postgres-user.psql"
 db_tmpl="${HOME}/services/database/dbaas/linode/postgres/live/postgres-db.psql"

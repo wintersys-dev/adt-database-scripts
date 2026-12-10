@@ -84,8 +84,8 @@ fi
 DB_U="$("${config_extractor}" 'DBUSERNAME')"
 DB_P="$("${config_extractor}" 'DBPASSWORD')"
 DB_N="$("${config_extractor}" 'DBNAME')"
-DB_U_super="$("${config_extractor}" 'DBUSERNAME_super')"
-DB_P_super="$("${config_extractor}" 'DBUSERNAME_super')"
+DB_U_super="$("${config_extractor}" 'DBUSERNAMESUPER')"
+DB_P_super="$("${config_extractor}" 'DBUSERNAMESUPER')"
 set -e
 
 if [ -z "${HOST}" ] || [ -z "${DB_U}" ] || [ -z "${DB_P}" ] || [ -z "${DB_N}" ] || [ -z "${DB_U_super}" ] || [ -z "${DB_P_super}" ]
@@ -156,7 +156,6 @@ umask 077
 )
 
 
-
 "${SED}" -i "s|XXXXDB_UXXXX|${DB_U}|g" "${db_psql}"
 "${SED}" -i "s|XXXXDB_NXXXX|${DB_P}|g" "${db_psql}"
 "${SED}" -i "s|XXXXHOSTXXXX|${DB_N}|g" "${db_psql}"
@@ -175,7 +174,10 @@ then
     ${ECHO} "dbaas-init PSQL 2 execution had errors, continuing anyway..." >&2
 fi
 
-"${config_storer}" 'DBUSERNAME' "${DB_U2}"
-"${config_storer}" 'DBPASSWORD' "${DB_P2}"
+${config_storer}" 'DBUSERNAMESUPER' ""
+${config_storer}" 'DBPASSWORDSUPER' ""
+
+#"${config_storer}" 'DBUSERNAME' "${DB_U2}"
+#"${config_storer}" 'DBPASSWORD' "${DB_P2}"
 
 exit 0

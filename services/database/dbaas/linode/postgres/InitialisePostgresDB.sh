@@ -37,7 +37,6 @@
 # You should have received a copy of the GNU General Public License
 # along with The Agile Deployment Toolkit.  If not, see <http://gnu.org>.
 ####################################################################################
-set -x
 set -e
 
 # Resolve the server toolkit root directory from /home/homedir.dat
@@ -100,25 +99,25 @@ db_tmpl="${HOME}/services/database/dbaas/linode/postgres/live/postgres-db.psql"
 
 if [ ! -r "${user_tmpl}" ] || [ ! -r "${db_tmpl}" ]
 then
-	"${ECHO}" "Error: PostgreSQL initialization SQL templates missing at ${user_tmpl} / ${db_tmpl}" >&2
-	exit 1
+        "${ECHO}" "Error: PostgreSQL initialization SQL templates missing at ${user_tmpl} / ${db_tmpl}" >&2
+        exit 1
 fi
 
 init_dir="${HOME}/runtime/postgres-init"
 if [ ! -d "${init_dir}" ]
 then
-	"${MKDIR}" -p "${init_dir}"
+        "${MKDIR}" -p "${init_dir}"
 fi
 
 user_psql="${init_dir}/initialiseDB-user.psql"
 db_psql="${init_dir}/initialiseDB.psql"
 
 # Always purge temporary SQL files containing plaintext credentials on exit
-cleanup_temp_sql()
-{
-        "${RM}" -f "${user_psql}" "${db_psql}"
-}
-trap cleanup_temp_sql EXIT INT TERM
+#cleanup_temp_sql()
+#{
+#       "${RM}" -f "${user_psql}" "${db_psql}"
+#}
+#trap cleanup_temp_sql EXIT INT TERM
 
 
 (
@@ -146,7 +145,7 @@ then
         ${ECHO} "dbaas-init PSQL 2 execution had errors, continuing anyway..." >&2
 fi
 
-#clear the super user credentials
+#clear the super user credentials for security reasons
 "${config_storer}" 'DBUSERNAMEsuper' 
 "${config_storer}" 'DBPASSWORDsuper' 
 

@@ -28,12 +28,11 @@ then
 	HOME="$(cat /home/homedir.dat)"
 	[ -r "${HOME}/utilities/config/Environment.sh" ] && . "${HOME}/utilities/config/Environment.sh"
 
-	if [ "${1}" = "-h" ] || [ "${1}" = "--help" ]
+	if [ "${1:-}" = "-h" ] || [ "${1:-}" = "--help" ]
 	then
 		"${GREP:-grep}" '^#:' "$0" | "${CUT:-cut}" -c 4-
 		exit 0
 	fi
-
 else
 	"${ECHO}" "Error: Application root configuration file missing at /home/homedir.dat" >&2
 	exit 1
@@ -63,7 +62,7 @@ log_error()
 	fi
 }
 
-if [ -z "${1}" ] || [ -z "${2}" ]
+if [ -z "${1:-}" ] || [ -z "${2:-}" ]
 then
 	log_error "2 arguments are required and 1 optional argument"
 	"${ECHO}" "Usage: $0 <bucket_type> <file_to_list> [additional_specifier]" >&2
@@ -72,7 +71,7 @@ fi
 
 bucket_type="${1}"
 file_to_list="${2}"
-additional_specifier="${3}"
+additional_specifier="${3:-}"
 
 if [ "${file_to_list}" = "root" ]
 then
@@ -120,10 +119,16 @@ fi
 
 "${CAT}" "${tmp_list}"
 
-# Cache only non-empty listings so boot/install polling keeps checking live until markers appear
-if [ -x "${cache_script}" ] && [ -s "${tmp_list}" ]
+# Cache non-empty listings; invalidate stale cache if S3 returned an empty listing
+if [ -x "${cache_script}" ]
 then
-	"${cache_script}" set-list "${bucket_type}" "${cache_key}" "${tmp_list}" "${additional_specifier}" || true
+	if [ -s "${tmp_list}" ]
+	then
+		"${cache_script}" set-list "${bucket_type}" "${cache_key}" "${tmp_list}" "${additional_specifier}" || true
+	else
+		"${cache_script}" invalidate "${bucket_type}" "${cache_key}" "${additional_specifier}" || true
+	fi
 fi
 
 exit 0
+

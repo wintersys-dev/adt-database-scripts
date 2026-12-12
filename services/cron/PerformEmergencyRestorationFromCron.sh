@@ -75,15 +75,14 @@ then
 fi
 
 # Poll the config datastore for an active emergency restoration trigger marker
-list_script="${list_from_datastore_script}"
-if [ ! -x "${list_script}" ]
+if [ ! -x "${list_from_datastore_script}" ]
 then
-	"${ECHO}" "Error: Datastore list script missing or not executable at ${list_script}" >&2
+	"${ECHO}" "Error: Datastore list script missing or not executable at ${list_from_datastore_script}" >&2
 	exit 1
 fi
 
 set +e
-marker="$("${list_script}" "config" "ACTIVATE_RESTORATION" | ${GREP} -o "ACTIVATE_RESTORATION.*")"
+marker="$("${list_from_datastore_script}" "config" "ACTIVATE_RESTORATION" | ${GREP} -o "ACTIVATE_RESTORATION.*")"
 set -e
 
 if [ -z "${marker}" ]
@@ -105,15 +104,14 @@ cleanup()
 trap cleanup EXIT INT TERM HUP QUIT
 
 # Verify and execute the emergency restoration workflow
-restore_script="${emergency_restoration_script}"
-if [ ! -x "${restore_script}" ]
+if [ ! -x "${emergency_restoration_script}" ]
 then
-	"${ECHO}" "Error: Emergency restoration script missing or not executable at ${restore_script}" >&2
+	"${ECHO}" "Error: Emergency restoration script missing or not executable at ${emergency_restoration_script}" >&2
 	exit 1
 fi
 
 set +e
-"${restore_script}"
+"${emergency_restoration_script}"
 restore_exit_code="$?"
 set -e
 
@@ -127,12 +125,11 @@ fi
 "${SLEEP}" 120
 
 # Remove the processed trigger marker from the local config datastore
-delete_script="${delete_from_datastore_script}"
-if [ -x "${delete_script}" ]
+if [ -x "${delete_from_datastore_script}" ]
 then
-	"${delete_script}" "config" "${marker}" "local"
+	"${delete_from_datastore_script}" "config" "${marker}" "local"
 else
-	"${ECHO}" "Error: Datastore delete script missing or not executable at ${delete_script}" >&2
+	"${ECHO}" "Error: Datastore delete script missing or not executable at ${delete_from_datastore_script}" >&2
 	exit 1
 fi
 

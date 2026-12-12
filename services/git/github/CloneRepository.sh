@@ -54,6 +54,7 @@ else
 	exit 1
 fi
 
+
 # Input validation
 if [ -z "${1}" ] || [ -z "${2}" ] || [ -z "${3}" ] || [ -z "${4}" ]
 then
@@ -84,17 +85,15 @@ fi
 
 clone_repository_script="${HOME}/services/git/github/${orchestration_tool}/clone_repository.sh"
 
-worker_script="${clone_repository_script}"
-
-if [ ! -x "${worker_script}" ]
+if [ ! -x "${clone_repository_script}" ]
 then
-	"${ECHO}" "Error: Provider clone script not found or not executable at ${worker_script}" >&2
+	"${ECHO}" "Error: Provider clone script not found or not executable at ${clone_repository_script}" >&2
 	exit 1
 fi
 
 # Temporarily disable set -e to evaluate git transaction failures manually
 set +e
-output="$("${worker_script}" "${repository_name}" "${repository_branch}" "${destination_directory}" "${repository_ownername}")"
+output="$("${clone_repository_script}" "${repository_name}" "${repository_branch}" "${destination_directory}" "${repository_ownername}")"
 clone_status="$?"
 set -e
 

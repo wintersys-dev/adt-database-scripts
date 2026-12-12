@@ -90,15 +90,14 @@ fi
 if ( set -C; printf '%s\n' "$$" > "${lockfile}" ) 2>/dev/null
 then
 	lock_acquired="1"
-	firewall_script="${setup_firewall_script}"
 
-	if [ ! -x "${firewall_script}" ]
+	if [ ! -x "${setup_firewall_script}" ]
 	then
-		"${ECHO}" "Error: Firewall setup script missing or not executable at ${firewall_script}" >&2
+		"${ECHO}" "Error: Firewall setup script missing or not executable at ${setup_firewall_script}" >&2
 		exit 1
 	fi
 
-	"${firewall_script}"
+	"${setup_firewall_script}"
 else
 	"${ECHO}" "Firewall setup script already running."
 fi

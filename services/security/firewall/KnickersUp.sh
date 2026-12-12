@@ -62,15 +62,14 @@ then
 	exit 1
 fi
 
-style_extractor="${extract_build_style_values_script}"
-if [ ! -x "${style_extractor}" ]
+if [ ! -x "${extract_build_style_values_script}" ]
 then
-	"${ECHO}" "Error: ExtractBuildStyleValues.sh missing or not executable at ${style_extractor}" >&2
+	"${ECHO}" "Error: ExtractBuildStyleValues.sh missing or not executable at ${extract_build_style_values_script}" >&2
 	exit 1
 fi
 
 set +e
-firewall_type="$("${style_extractor}" "FIREWALL" | ${AWK} -F':' '{print $2}')"
+firewall_type="$("${extract_build_style_values_script}" "FIREWALL" | ${AWK} -F':' '{print $2}')"
 set -e
 
 if [ -z "${firewall_type}" ]
@@ -80,11 +79,11 @@ then
 fi
 
 knickers_up_script="${HOME}/services/security/firewall/${firewall_type}/KnickersUp.sh"
-lockdown_script="${knickers_up_script}"
-if [ ! -x "${lockdown_script}" ]
+
+if [ ! -x "${knickers_up_script}" ]
 then
-	"${ECHO}" "Error: Firewall lockdown driver missing or not executable at ${lockdown_script}" >&2
+	"${ECHO}" "Error: Firewall lockdown driver missing or not executable at ${knickers_up_script}" >&2
 	exit 1
 fi
 
-exec "${lockdown_script}"
+exec "${knickers_up_script}"

@@ -1,6 +1,6 @@
 #!/bin/sh
 #: Name:        push_to_repository.sh
-#: Purpose:     Redirects repository push requests to the GitLab CLI worker.
+#: Purpose:     Redirects repository push requests to the Bitbucket CLI worker.
 #: Author:      Peter Winter
 #: Date:        16/12/2026
 #: Version:     1.0

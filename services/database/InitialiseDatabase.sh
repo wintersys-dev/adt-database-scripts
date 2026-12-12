@@ -67,23 +67,20 @@ then
 	exit 1
 fi
 
-config_extractor="${extract_config_value_script}"
-config_checker="${check_config_value_script}"
-
 set +e
-CLOUDHOST="$("${config_extractor}" 'CLOUDHOST')"
+CLOUDHOST="$("${extract_config_value_script}" 'CLOUDHOST')"
 set -e
 
 db_script=""
 
 # 1. Self-managed database engines
-if [ "$("${config_checker}" 'DATABASEINSTALLATIONTYPE:Maria')" = "1" ]
+if [ "$("${check_config_value_script}" 'DATABASEINSTALLATIONTYPE:Maria')" = "1" ]
 then
 	db_script="${initialise_maria_db_script}"
-elif [ "$("${config_checker}" 'DATABASEINSTALLATIONTYPE:MySQL')" = "1" ]
+elif [ "$("${check_config_value_script}" 'DATABASEINSTALLATIONTYPE:MySQL')" = "1" ]
 then
 	db_script="${initialise_my_sqldb_script}"
-elif [ "$("${config_checker}" 'DATABASEINSTALLATIONTYPE:Postgres')" = "1" ]
+elif [ "$("${check_config_value_script}" 'DATABASEINSTALLATIONTYPE:Postgres')" = "1" ]
 then
 	db_script="${initialise_postgres_db_script}"
 fi

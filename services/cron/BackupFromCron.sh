@@ -77,7 +77,6 @@ fi
 periodicity="${1}"
 max_archives="${2:-5}"
 
-backup_script="${backup_script}"
 if [ ! -x "${backup_script}" ]
 then
 	"${ECHO}" "Error: Database backup script missing or not executable at ${backup_script}" >&2

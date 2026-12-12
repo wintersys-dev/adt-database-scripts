@@ -96,16 +96,15 @@ then
 fi
 
 push_to_repository_script="${HOME}/services/git/github/${orchestration_tool}/push_to_repository.sh"
-worker_script="${push_to_repository_script}"
 
-if [ ! -x "${worker_script}" ]
+if [ ! -x "${push_to_repository_script}" ]
 then
-	"${ECHO}" "Error: Provider push script not found or not executable at ${worker_script}" >&2
+	"${ECHO}" "Error: Provider push script not found or not executable at ${push_to_repository_script}" >&2
 	exit 1
 fi
 
 set +e
-output="$(${worker_script} "${source_directory}" "${branch}" "${repository_username}" "${repository_ownername}" "${repository_name}")"
+output="$(${push_to_repository_script} "${source_directory}" "${branch}" "${repository_username}" "${repository_ownername}" "${repository_name}")"
 push_status="$?"
 set -e
 

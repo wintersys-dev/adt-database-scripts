@@ -77,14 +77,13 @@ mode="${4}"
 delete="${5}"
 additional_specifier="${6}"
 
-resolver_script="${resolve_bucket_name_script}"
-if [ ! -f "${resolver_script}" ] || [ ! -x "${resolver_script}" ]
+if [ ! -f "${resolve_bucket_name_script}" ] || [ ! -x "${resolve_bucket_name_script}" ]
 then
-	"${ECHO}" "Error: Bucket resolver script missing or not executable at ${resolver_script}" >&2
+	"${ECHO}" "Error: Bucket resolver script missing or not executable at ${resolve_bucket_name_script}" >&2
 	exit 1
 fi
 
-active_bucket="$("${resolver_script}" "${bucket_type}" "${additional_specifier}")"
+active_bucket="$("${resolve_bucket_name_script}" "${bucket_type}" "${additional_specifier}")"
 
 S3_ACCESS_KEY="$("${extract_config_value_script}" 'S3ACCESSKEY')"
 
@@ -92,11 +91,9 @@ no_tokens="$(${ECHO} "${S3_ACCESS_KEY}" | ${FGREP} -o '|' | "${WC}" -l)"
 no_tokens="$(${EXPR} "${no_tokens}" + 1)"
 
 count="1"
-execution_driver="${perform_put_to_datastore_script}"
-cache_script="${datastore_cache_script}"
 
 update_local_cache() {
-	if [ -x "${cache_script}" ]
+	if [ -x "${datastore_cache_script}" ]
 	then
 		clean_place="${place_to_put%root}"
 		clean_place="${clean_place%/}"
@@ -110,10 +107,10 @@ update_local_cache() {
 
 		if [ -f "${file_to_put}" ]
 		then
-			"${cache_script}" set "${bucket_type}" "${target_key}" "${file_to_put}" "${additional_specifier}" || true
+			"${datastore_cache_script}" set "${bucket_type}" "${target_key}" "${file_to_put}" "${additional_specifier}" || true
 		elif [ -f "${HOME}/runtime/datastore_workarea/${file_to_put}" ]
 		then
-			"${cache_script}" set "${bucket_type}" "${target_key}" "${HOME}/runtime/datastore_workarea/${file_to_put}" "${additional_specifier}" || true
+			"${datastore_cache_script}" set "${bucket_type}" "${target_key}" "${HOME}/runtime/datastore_workarea/${file_to_put}" "${additional_specifier}" || true
 		fi
 	fi
 }
@@ -121,7 +118,7 @@ update_local_cache() {
 if [ "${mode}" = "local" ]
 then
 	update_local_cache
-	"${execution_driver}" "${file_to_put}" "${active_bucket}/${place_to_put}" "${delete}" "${count}"
+	"${perform_put_to_datastore_script}" "${file_to_put}" "${active_bucket}/${place_to_put}" "${delete}" "${count}"
 elif [ "${mode}" = "distributed" ]
 then
 	update_local_cache
@@ -129,7 +126,7 @@ then
 	failed="0"
 	while [ "${count}" -le "${no_tokens}" ]
 	do
-		"${execution_driver}" "${file_to_put}" "${active_bucket}/${place_to_put}" "no" "${count}" &
+		"${perform_put_to_datastore_script}" "${file_to_put}" "${active_bucket}/${place_to_put}" "no" "${count}" &
 		pids="${pids} $!"
 		count="$(${EXPR} "${count}" + 1)"
 	done

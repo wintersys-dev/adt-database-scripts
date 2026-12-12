@@ -57,9 +57,20 @@ else
 	exit 1
 fi
 
+extract_build_style_values_script="${HOME}/utilities/config/ExtractBuildStyleValues.sh"
+
+# Resolve configured email utility sub-driver
+email_util="$("${extract_build_style_values_script}" "EMAILUTIL" | ${AWK} -F':' '{print $NF}')"
+
+if [ -z "${email_util}" ]
+then
+	"${ECHO}" "Error: Unable to determine configured EMAILUTIL value." >&2
+	exit 1
+fi
+
 check_config_value_script="${HOME}/utilities/config/CheckConfigValue.sh"
 get_public_ip_script="${HOME}/utilities/processing/GetPublicIP.sh"
-extract_build_style_values_script="${HOME}/utilities/config/ExtractBuildStyleValues.sh"
+send_email_script="${HOME}/services/email/${email_util}/SendEmail.sh"
 
 # Verify HOME is set and points to the ADT webserver directory
 if [ -z "${HOME}" ]
@@ -111,35 +122,21 @@ then
 	message="MESSAGE RELATED TO MACHINE WITH IP ADDRESS: ${ip_address}: ${message}"
 fi
 
-# Resolve configured email utility sub-driver
-email_util="$("${extract_build_style_values_script}" "EMAILUTIL" | ${AWK} -F':' '{print $NF}')"
-
-if [ -z "${email_util}" ]
+if [ ! -f "${send_email_script}" ]
 then
-	"${ECHO}" "Error: Unable to determine configured EMAILUTIL value." >&2
+	"${ECHO}" "Error: Email provider script not found at ${send_email_script}" >&2
 	exit 1
 fi
 
-send_email_script="${HOME}/services/email/${email_util}/SendEmail.sh"
-
-# Verify email provider sub-driver script exists and is executable before delegating
-provider_script="${send_email_script}"
-
-if [ ! -f "${provider_script}" ]
+if [ ! -x "${send_email_script}" ]
 then
-	"${ECHO}" "Error: Email provider script not found at ${provider_script}" >&2
-	exit 1
-fi
-
-if [ ! -x "${provider_script}" ]
-then
-	"${ECHO}" "Error: Email provider script at ${provider_script} is not executable." >&2
+	"${ECHO}" "Error: Email provider script at ${send_email_script} is not executable." >&2
 	exit 1
 fi
 
 # Delegate email dispatch to the provider-specific sub-driver
 set +e
-"${provider_script}" "${subject}" "${message}" "${to_address}" "${content_type}"
+"${send_email_script}" "${subject}" "${message}" "${to_address}" "${content_type}"
 exit_code="$?"
 set -e
 

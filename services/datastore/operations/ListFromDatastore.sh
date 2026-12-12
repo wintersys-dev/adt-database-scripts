@@ -78,37 +78,33 @@ then
 	file_to_list=""
 fi
 
-cache_script="${datastore_cache_script}"
 cache_key="${file_to_list:-root}"
 
 # Serve fresh cached listing immediately if available
-if [ -x "${cache_script}" ]
+if [ -x "${datastore_cache_script}" ]
 then
-	if "${cache_script}" list "${bucket_type}" "${cache_key}" "${additional_specifier}"
+	if "${datastore_cache_script}" list "${bucket_type}" "${cache_key}" "${additional_specifier}"
 	then
 		exit 0
 	fi
 fi
 
-resolver_script="${resolve_bucket_name_script}"
-if [ ! -f "${resolver_script}" ] || [ ! -x "${resolver_script}" ]
+if [ ! -f "${resolve_bucket_name_script}" ] || [ ! -x "${resolve_bucket_name_script}" ]
 then
-	"${ECHO}" "Error: Bucket resolver script missing or not executable at ${resolver_script}" >&2
+	"${ECHO}" "Error: Bucket resolver script missing or not executable at ${resolve_bucket_name_script}" >&2
 	exit 1
 fi
 
-active_bucket="$("${resolver_script}" "${bucket_type}" "${additional_specifier}")"
-execution_driver="${perform_list_from_datastore_script}"
-
+active_bucket="$("${resolve_bucket_name_script}" "${bucket_type}" "${additional_specifier}")"
 tmp_list="${HOME}/runtime/logs/datastore/.list_tmp.$$"
 trap '/bin/rm -f "${tmp_list}"' EXIT INT TERM
 
-if ! "${execution_driver}" "${active_bucket}/${file_to_list}" > "${tmp_list}"
+if ! "${perform_list_from_datastore_script}" "${active_bucket}/${file_to_list}" > "${tmp_list}"
 then
 	# Stale-if-error fallback: serve expired cached listing if S3 is temporarily unreachable
-	if [ -x "${cache_script}" ]
+	if [ -x "${datastore_cache_script}" ]
 	then
-		if "${cache_script}" stale-list "${bucket_type}" "${cache_key}" "${additional_specifier}"
+		if "${datastore_cache_script}" stale-list "${bucket_type}" "${cache_key}" "${additional_specifier}"
 		then
 			exit 0
 		fi
@@ -120,13 +116,13 @@ fi
 "${CAT}" "${tmp_list}"
 
 # Cache non-empty listings; invalidate stale cache if S3 returned an empty listing
-if [ -x "${cache_script}" ]
+if [ -x "${datastore_cache_script}" ]
 then
 	if [ -s "${tmp_list}" ]
 	then
-		"${cache_script}" set-list "${bucket_type}" "${cache_key}" "${tmp_list}" "${additional_specifier}" || true
+		"${datastore_cache_script}" set-list "${bucket_type}" "${cache_key}" "${tmp_list}" "${additional_specifier}" || true
 	else
-		"${cache_script}" invalidate "${bucket_type}" "${cache_key}" "${additional_specifier}" || true
+		"${datastore_cache_script}" invalidate "${bucket_type}" "${cache_key}" "${additional_specifier}" || true
 	fi
 fi
 

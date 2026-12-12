@@ -72,30 +72,28 @@ fi
 
 create_repository_script="${HOME}/services/git/${repository_provider}/CreateRepository.sh"
 
-# Verify provider sub-driver script exists and is executable before delegating
-provider_script="${create_repository_script}"
 
-if [ ! -f "${provider_script}" ]
+if [ ! -f "${create_repository_script}" ]
 then
-	"${ECHO}" "Error: Git provider script not found at ${provider_script}" >&2
+	"${ECHO}" "Error: Git provider script not found at ${create_repository_script}" >&2
 	exit 1
 fi
 
-if [ ! -x "${provider_script}" ]
+if [ ! -x "${create_repository_script}" ]
 then
-	"${ECHO}" "Error: Git provider script at ${provider_script} is not executable." >&2
+	"${ECHO}" "Error: Git provider script at ${create_repository_script} is not executable." >&2
 	exit 1
 fi
 
 # Delegate repository creation to the provider-specific sub-driver
 set +e
-"${provider_script}" "${repository_username}" "${repository_name}"
+"${create_repository_script}" "${repository_username}" "${repository_name}"
 exit_code="$?"
 set -e
 
 if [ "${exit_code}" -ne 0 ]
 then
-	"${ECHO}" "Error: ${provider_script} exited with error code ${exit_code}." >&2
+	"${ECHO}" "Error: ${create_repository_script} exited with error code ${exit_code}." >&2
 	exit 1
 fi
 

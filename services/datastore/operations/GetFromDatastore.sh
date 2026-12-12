@@ -80,33 +80,30 @@ then
 	destination="."
 fi
 
-cache_script="${datastore_cache_script}"
 
 # Serve fresh cached object immediately if available
-if [ -x "${cache_script}" ] && [ -d "${destination}" ]
+if [ -x "${datastore_cache_script}" ] && [ -d "${destination}" ]
 then
-	if "${cache_script}" get "${bucket_type}" "${file_to_get}" "${destination}" "${additional_specifier}"
+	if "${datastore_cache_script}" get "${bucket_type}" "${file_to_get}" "${destination}" "${additional_specifier}"
 	then
 		exit 0
 	fi
 fi
 
-resolver_script="${resolve_bucket_name_script}"
-if [ ! -f "${resolver_script}" ] || [ ! -x "${resolver_script}" ]
+if [ ! -f "${resolve_bucket_name_script}" ] || [ ! -x "${resolve_bucket_name_script}" ]
 then
-	"${ECHO}" "Error: Bucket resolver script missing or not executable at ${resolver_script}" >&2
+	"${ECHO}" "Error: Bucket resolver script missing or not executable at ${resolve_bucket_name_script}" >&2
 	exit 1
 fi
 
-active_bucket="$("${resolver_script}" "${bucket_type}" "${additional_specifier}")"
-execution_driver="${perform_get_from_datastore_script}"
+active_bucket="$("${resolve_bucket_name_script}" "${bucket_type}" "${additional_specifier}")"
 
-if ! "${execution_driver}" "${active_bucket}/${file_to_get}" "${destination}"
+if ! "${perform_get_from_datastore_script}" "${active_bucket}/${file_to_get}" "${destination}"
 then
 	# Stale-if-error fallback: serve expired cached copy if S3 is temporarily unreachable
-	if [ -x "${cache_script}" ] && [ -d "${destination}" ]
+	if [ -x "${datastore_cache_script}" ] && [ -d "${destination}" ]
 	then
-		if "${cache_script}" stale-get "${bucket_type}" "${file_to_get}" "${destination}" "${additional_specifier}"
+		if "${datastore_cache_script}" stale-get "${bucket_type}" "${file_to_get}" "${destination}" "${additional_specifier}"
 		then
 			exit 0
 		fi
@@ -116,7 +113,7 @@ then
 fi
 
 # Update local cache after successful S3 download
-if [ -x "${cache_script}" ]
+if [ -x "${datastore_cache_script}" ]
 then
 	if [ -d "${destination}" ]
 	then
@@ -124,7 +121,7 @@ then
 	else
 		fetched_file="${destination}"
 	fi
-	"${cache_script}" set "${bucket_type}" "${file_to_get}" "${fetched_file}" "${additional_specifier}" || true
+	"${datastore_cache_script}" set "${bucket_type}" "${file_to_get}" "${fetched_file}" "${additional_specifier}" || true
 fi
 
 exit 0

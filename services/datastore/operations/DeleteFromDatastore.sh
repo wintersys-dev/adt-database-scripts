@@ -75,14 +75,13 @@ file_to_delete="${2}"
 mode="${3}"
 additional_specifier="${4}"
 
-resolver_script="${resolve_bucket_name_script}"
-if [ ! -f "${resolver_script}" ] || [ ! -x "${resolver_script}" ]
+if [ ! -f "${resolve_bucket_name_script}" ] || [ ! -x "${resolve_bucket_name_script}" ]
 then
-	"${ECHO}" "Error: Bucket resolver script missing or not executable at ${resolver_script}" >&2
+	"${ECHO}" "Error: Bucket resolver script missing or not executable at ${resolve_bucket_name_script}" >&2
 	exit 1
 fi
 
-active_bucket="$("${resolver_script}" "${bucket_type}" "${additional_specifier}")"
+active_bucket="$("${resolve_bucket_name_script}" "${bucket_type}" "${additional_specifier}")"
 
 S3_ACCESS_KEY="$("${extract_config_value_script}" 'S3ACCESSKEY')"
 
@@ -90,18 +89,16 @@ no_tokens="$(${ECHO} "${S3_ACCESS_KEY}" | ${FGREP} -o '|' | "${WC}" -l)"
 no_tokens="$(${EXPR} "${no_tokens}" + 1)"
 
 count="1"
-execution_driver="${perform_delete_from_datastore_script}"
-
 if [ "${mode}" = "local" ]
 then
-	"${execution_driver}" "${active_bucket}/${file_to_delete}" "${count}"
+	"${perform_delete_from_datastore_script}" "${active_bucket}/${file_to_delete}" "${count}"
 elif [ "${mode}" = "distributed" ]
 then
 	pids=""
 	failed="0"
 	while [ "${count}" -le "${no_tokens}" ]
 	do
-		"${execution_driver}" "${active_bucket}/${file_to_delete}" "${count}" &
+		"${perform_delete_from_datastore_script}" "${active_bucket}/${file_to_delete}" "${count}" &
 		pids="${pids} $!"
 		count="$(${EXPR} "${count}" + 1)"
 	done
@@ -122,10 +119,9 @@ else
 	exit 1
 fi
 
-cache_script="${datastore_cache_script}"
-if [ -x "${cache_script}" ]
+if [ -x "${datastore_cache_script}" ]
 then
-	"${cache_script}" invalidate "${bucket_type}" "${file_to_delete}" "${additional_specifier}" || true
+	"${datastore_cache_script}" invalidate "${bucket_type}" "${file_to_delete}" "${additional_specifier}" || true
 fi
 
 exit 0

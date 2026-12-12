@@ -61,15 +61,14 @@ then
 	exit 1
 fi
 
-style_extractor="${extract_build_style_values_script}"
-if [ ! -x "${style_extractor}" ]
+if [ ! -x "${extract_build_style_values_script}" ]
 then
-	"${ECHO}" "Error: ExtractBuildStyleValues.sh missing or not executable at ${style_extractor}" >&2
+	"${ECHO}" "Error: ExtractBuildStyleValues.sh missing or not executable at ${extract_build_style_values_script}" >&2
 	exit 1
 fi
 
 set +e
-firewall_type="$("${style_extractor}" "FIREWALL" | ${AWK} -F':' '{print $2}')"
+firewall_type="$("${extract_build_style_values_script}" "FIREWALL" | ${AWK} -F':' '{print $2}')"
 set -e
 
 if [ -z "${firewall_type}" ]
@@ -79,11 +78,11 @@ then
 fi
 
 monitor_firewall_script="${HOME}/services/security/firewall/${firewall_type}/MonitorFirewall.sh"
-monitor_script="${monitor_firewall_script}"
-if [ ! -x "${monitor_script}" ]
+
+if [ ! -x "${monitor_firewall_script}" ]
 then
-	"${ECHO}" "Error: Firewall monitor driver missing or not executable at ${monitor_script}" >&2
+	"${ECHO}" "Error: Firewall monitor driver missing or not executable at ${monitor_firewall_script}" >&2
 	exit 1
 fi
 
-exec "${monitor_script}"
+exec "${monitor_firewall_script}"

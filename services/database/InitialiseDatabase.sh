@@ -89,11 +89,11 @@ fi
 if [ -z "${db_script}" ]
 then
 	dbaas_engine=""
-	if [ "$("${config_checker}" 'DATABASEDBaaSINSTALLATIONTYPE:Maria')" = "1" ] || [ "$("${config_checker}" 'DATABASEDBaaSINSTALLATIONTYPE:MySQL')" = "1" ]
+	if [ "$("${check_config_value_script}" 'DATABASEDBaaSINSTALLATIONTYPE:Maria')" = "1" ] || [ "$("${check_config_value_script}" 'DATABASEDBaaSINSTALLATIONTYPE:MySQL')" = "1" ]
 	then
 		dbaas_engine="mysql"
 		dbaas_script_name="InitialiseMySQLDB.sh"
-	elif [ "$("${config_checker}" 'DATABASEDBaaSINSTALLATIONTYPE:Postgres')" = "1" ]
+	elif [ "$("${check_config_value_script}" 'DATABASEDBaaSINSTALLATIONTYPE:Postgres')" = "1" ]
 	then
 		dbaas_engine="postgres"
 		dbaas_script_name="InitialisePostgresDB.sh"

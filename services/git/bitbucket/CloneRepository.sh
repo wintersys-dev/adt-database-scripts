@@ -83,16 +83,15 @@ then
 fi
 
 clone_repository_script="${HOME}/services/git/bitbucket/${orchestration_tool}/clone_repository.sh"
-worker_script="${clone_repository_script}"
 
-if [ ! -x "${worker_script}" ]
+if [ ! -x "${clone_repository_script}" ]
 then
-	"${ECHO}" "Error: Provider clone script not found or not executable at ${worker_script}" >&2
+	"${ECHO}" "Error: Provider clone script not found or not executable at ${clone_repository_script}" >&2
 	exit 1
 fi
 
 set +e
-output="$("${worker_script}" "${repository_name}" "${repository_branch}" "${destination_directory}" "${repository_ownername}")"
+output="$("${clone_repository_script}" "${repository_name}" "${repository_branch}" "${destination_directory}" "${repository_ownername}")"
 clone_status="$?"
 set -e
 

@@ -63,18 +63,17 @@ fi
 
 multi_region_rclone="${1}"
 
-config_extractor="${extract_config_value_script}"
-if [ ! -x "${config_extractor}" ]
+if [ ! -x "${extract_config_value_script}" ]
 then
-	"${ECHO}" "Error: Configuration extraction helper missing or not executable at ${config_extractor}" >&2
+	"${ECHO}" "Error: Configuration extraction helper missing or not executable at ${extract_config_value_script}" >&2
 	exit 1
 fi
 
 set +e
-S3_ACCESS_KEY="$("${config_extractor}" 'S3ACCESSKEY')"
-S3_SECRET_KEY="$("${config_extractor}" 'S3SECRETKEY')"
-S3_LOCATION="$("${config_extractor}" 'S3LOCATION')"
-S3_HOST_BASE="$("${config_extractor}" 'S3HOSTBASE')"
+S3_ACCESS_KEY="$("${extract_config_value_script}" 'S3ACCESSKEY')"
+S3_SECRET_KEY="$("${extract_config_value_script}" 'S3SECRETKEY')"
+S3_LOCATION="$("${extract_config_value_script}" 'S3LOCATION')"
+S3_HOST_BASE="$("${extract_config_value_script}" 'S3HOSTBASE')"
 set -e
 
 if [ -z "${S3_ACCESS_KEY}" ] || [ -z "${S3_SECRET_KEY}" ] || [ -z "${S3_HOST_BASE}" ]
@@ -83,10 +82,9 @@ then
 	exit 1
 fi
 
-perform_script="${perform_initialise_datastore_settings_script}"
-if [ ! -x "${perform_script}" ]
+if [ ! -x "${perform_initialise_datastore_settings_script}" ]
 then
-	"${ECHO}" "Error: Datastore initialisation driver missing or not executable at ${perform_script}" >&2
+	"${ECHO}" "Error: Datastore initialisation driver missing or not executable at${perform_initialise_datastore_settings_script}" >&2
 	exit 1
 fi
 
@@ -107,7 +105,7 @@ do
 		exit 1
 	fi
 
-	if ! "${perform_script}" "${access_key}" "${secret_key}" "${location}" "${host_base}" "${count}" "${multi_region_rclone}"
+	if ! "${perform_initialise_datastore_settings_script}" "${access_key}" "${secret_key}" "${location}" "${host_base}" "${count}" "${multi_region_rclone}"
 	then
 		"${ECHO}" "Error: PerformInitialiseDatastoreSettings.sh failed for datastore endpoint ${count}." >&2
 		exit 1

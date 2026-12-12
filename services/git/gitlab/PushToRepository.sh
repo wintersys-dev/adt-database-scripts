@@ -98,17 +98,16 @@ then
 fi
 
 push_to_repository_script="${HOME}/services/git/gitlab/${orchestration_tool}/push_to_repository.sh"
-worker_script="${push_to_repository_script}"
 
-if [ ! -x "${worker_script}" ]
+if [ ! -x "${push_to_repository_script}" ]
 then
-	"${ECHO}" "Error: Provider push script not found or not executable at ${worker_script}" >&2
+	"${ECHO}" "Error: Provider push script not found or not executable at ${push_to_repository_script}" >&2
 	exit 1
 fi
 
 # Temporarily disable set -e to evaluate git transaction failures manually
 set +e
-output="$(${worker_script} "${source_directory}" "${branch}" "${repository_username}" "${repository_ownername}" "${repository_name}")"
+output="$(${push_to_repository_script} "${source_directory}" "${branch}" "${repository_username}" "${repository_ownername}" "${repository_name}")"
 push_status="$?"
 set -e
 

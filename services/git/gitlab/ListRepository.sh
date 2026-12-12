@@ -78,21 +78,20 @@ then
 fi
 
 list_repository_script="${HOME}/services/git/gitlab/${orchestration_tool}/list_repository.sh"
-worker_script="${list_repository_script}"
 
-if [ ! -x "${worker_script}" ]
+if [ ! -x "${list_repository_script}" ]
 then
-	"${ECHO}" "Error: Provider repository check script not found or not executable at ${worker_script}" >&2
+	"${ECHO}" "Error: Provider repository check script not found or not executable at ${list_repository_script}" >&2
 	exit 1
 fi
 
 # Temporarily disable set -e to evaluate worker execution failures manually
 set +e
-output="$("${worker_script}" "${repository_name}" "${repository_ownername}")"
-worker_status="$?"
+output="$("${list_repository_script}" "${repository_name}" "${repository_ownername}")"
+exit_status="$?"
 set -e
 
-if [ "${worker_status}" -eq 0 ] && [ -n "${output}" ]
+if [ "${exit_status}" -eq 0 ] && [ -n "${output}" ]
 then
 	case "${output}" in
 		full|empty|none)

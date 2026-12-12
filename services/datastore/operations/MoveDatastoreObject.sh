@@ -75,14 +75,13 @@ new_object="${3}"
 mode="${4}"
 additional_specifier="${5}"
 
-resolver_script="${resolve_bucket_name_script}"
-if [ ! -f "${resolver_script}" ] || [ ! -x "${resolver_script}" ]
+if [ ! -f "${resolve_bucket_name_script}" ] || [ ! -x "${resolve_bucket_name_script}" ]
 then
-	"${ECHO}" "Error: Bucket resolver script missing or not executable at ${resolver_script}" >&2
+	"${ECHO}" "Error: Bucket resolver script missing or not executable at ${resolve_bucket_name_script}" >&2
 	exit 1
 fi
 
-active_bucket="$("${resolver_script}" "${bucket_type}" "${additional_specifier}")"
+active_bucket="$("${resolve_bucket_name_script}" "${bucket_type}" "${additional_specifier}")"
 
 S3_ACCESS_KEY="$("${extract_config_value_script}" 'S3ACCESSKEY')"
 
@@ -90,18 +89,17 @@ no_tokens="$(${ECHO} "${S3_ACCESS_KEY}" | ${FGREP} -o '|' | "${WC}" -l)"
 no_tokens="$(${EXPR} "${no_tokens}" + 1)"
 
 count="1"
-execution_driver="${perform_move_datastore_object_script}"
 
 if [ "${mode}" = "local" ]
 then
-	"${execution_driver}" "${active_bucket}/${original_object}" "${active_bucket}/${new_object}" "${count}"
+	"${perform_move_datastore_object_script}" "${active_bucket}/${original_object}" "${active_bucket}/${new_object}" "${count}"
 elif [ "${mode}" = "distributed" ]
 then
 	pids=""
 	failed="0"
 	while [ "${count}" -le "${no_tokens}" ]
 	do
-		"${execution_driver}" "${active_bucket}/${original_object}" "${active_bucket}/${new_object}" "${count}" &
+		"${perform_move_datastore_object_script}" "${active_bucket}/${original_object}" "${active_bucket}/${new_object}" "${count}" &
 		pids="${pids} $!"
 		count="$(${EXPR} "${count}" + 1)"
 	done

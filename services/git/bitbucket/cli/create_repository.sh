@@ -61,12 +61,10 @@ then
 	exit 1
 fi
 
-api_script="${create_repository_script}"
-
-if [ ! -x "${api_script}" ]
+if [ ! -x "${create_repository_script}" ]
 then
-	"${ECHO}" "Error: Target API script not found or not executable at ${api_script}" >&2
+	"${ECHO}" "Error: Target API script not found or not executable at ${create_repository_script}" >&2
 	exit 1
 fi
 
-exec "${api_script}" "$@"
+exec "${create_repository_script}" "$@"

@@ -115,10 +115,6 @@ then
 fi
 
 case "${HTTP_CODE}" in
-	000)
-		"${ECHO}" "Error 000: Connection failed or timed out while reaching ://github.com." >&2
-		exit 1
-		;;
 	200)
 		"${MKDIR}" -p "${destination_directory}"
 		set +e
@@ -128,37 +124,19 @@ case "${HTTP_CODE}" in
 
 		if [ "${tar_status}" -ne 0 ]
 		then
-			"${ECHO}" "Error: Failed to extract repository archive into ${destination_directory}." >&2
+			"${PRINTF}" '%s\n' "Error: Failed to extract repository archive into ${destination_directory}." >&2
 			exit 1
 		fi
 
-		"${ECHO}" "${destination_directory}"
+		"${PRINTF}" '%s\n' "${destination_directory}"
 		exit 0
 		;;
-	401)
-		"${ECHO}" "Error 401: Unauthorized. Your APPLICATIONREPOSITORYTOKEN is invalid or has expired." >&2
-		exit 1
-		;;
-	403)
-		"${ECHO}" "Error 403: Forbidden. Token lacks read permissions for ${repository_ownername}/${repository_name}." >&2
-		exit 1
-		;;
-	404)
-		"${ECHO}" "Error 404: Not Found. Repository ${repository_ownername}/${repository_name} or branch '${branch}' does not exist." >&2
-		exit 1
-		;;
-	429)
-		"${ECHO}" "Error 429: Rate Limit Exceeded. Back off request frequency." >&2
-		exit 1
-		;;
-	5*)
-		"${ECHO}" "Error ${HTTP_CODE}: GitHub Gateway or Remote Server Exception." >&2
-		exit 1
-		;;
 	*)
-		"${ECHO}" "Error ${HTTP_CODE}: Remote endpoint refused connection or threw an unexpected code." >&2
+		error_reason="$("${JQ}" -r '.message // empty' "${tmp_archive}" 2>/dev/null || true)"
+		"${PRINTF}" '%s\n' "Error ${HTTP_CODE:-UNKNOWN}: ${error_reason:-Failed to download archive for ${repository_ownername}/${repository_name} (branch '${branch}') from GitHub}" >&2
 		exit 1
 		;;
 esac
+
 
 exit 0

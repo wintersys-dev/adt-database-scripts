@@ -131,6 +131,7 @@ then
 		"${ECHO}" "mailhub=${mailhub}"
 		"${ECHO}" "AuthUser=${username}"
 		"${ECHO}" "AuthPass=${password}"
+		"${ECHO}" "UseTLS=YES"
 		"${ECHO}" "FromLineOverride=YES"
 		"${ECHO}" "UseSTARTTLS=YES"
 		} > /etc/ssmtp/ssmtp.conf

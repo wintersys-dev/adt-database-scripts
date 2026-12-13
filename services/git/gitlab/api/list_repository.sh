@@ -109,63 +109,33 @@ then
 fi
 
 case "${PROJECT_HTTP_CODE}" in
-	000)
-		"${ECHO}" "Error 000: Connection failed or timed out while reaching gitlab.com." >&2
-		exit 1
-		;;
 	200)
-		has_empty_flag="$(${JQ} -r 'has("empty_repo")' "${tmp_response}" 2>/dev/null)"
-		if [ "${has_empty_flag}" = "true" ]
+		repo_state="$("${JQ}" -r 'if has("empty_repo") then (if .empty_repo then "empty" else "full" end) else "unknown" end' "${tmp_response}" 2>/dev/null || true)"
+		if [ "${repo_state}" = "unknown" ]
 		then
-			repo_state="$(${JQ} -r 'if .empty_repo == true then "empty" else "full" end' "${tmp_response}" 2>/dev/null)"
-		else
 			# Unauthenticated public response omits empty_repo; check if any branches exist
-			branches_code=$("${CURL}" -s --connect-timeout 15 \
-			-o "${tmp_response}" \
-			-w "%{http_code}" \
-		"${project_endpoint}/repository/branches?per_page=1")
-			if [ "${branches_code}" = "200" ]
+			branches_code="$("${CURL}" -s --connect-timeout 15 -o "${tmp_response}" -w "%{http_code}" "${project_endpoint}/repository/branches?per_page=1")"
+			if [ "${branches_code}" = "200" ] && [ "$("${JQ}" -r 'length // 0' "${tmp_response}" 2>/dev/null || true)" -gt 0 ] 2>/dev/null
 			then
-				branch_count="$(${JQ} 'length' "${tmp_response}" 2>/dev/null)"
-				if [ "${branch_count:-0}" -gt 0 ]
-				then
-					repo_state="full"
-				else
-					repo_state="empty"
-				fi
+				repo_state="full"
 			else
 				repo_state="empty"
 			fi
 		fi
-		"${ECHO}" "${repo_state:-empty}"
+		"${PRINTF}" '%s\n' "${repo_state:-empty}"
 		exit 0
 		;;
 	404)
-		"${ECHO}" "none"
+		"${PRINTF}" '%s\n' "none"
 		exit 0
 		;;
-	401)
-		"${ECHO}" "Error 401: Unauthorized. Your APPLICATIONREPOSITORYTOKEN is invalid or has expired." >&2
-		exit 1
-		;;
-	403)
-		"${ECHO}" "Error 403: Forbidden. Token lacks permissions to inspect ${repository_ownername}/${repository_name}." >&2
-		exit 1
-		;;
-	429)
-		"${ECHO}" "Error 429: Rate Limit Exceeded. Back off request frequency." >&2
-		exit 1
-		;;
-	5*)
-		"${ECHO}" "Error ${PROJECT_HTTP_CODE}: GitLab Gateway or Remote Server Exception." >&2
-		exit 1
-		;;
 	*)
-		PROJECT_BODY="$(${CAT} "${tmp_response}" 2>/dev/null)"
-		"${ECHO}" "Error ${PROJECT_HTTP_CODE}: Remote endpoint refused connection or threw an unexpected code." >&2
-		"${ECHO}" "API Detail: ${PROJECT_BODY}" >&2
+		error_reason="$("${JQ}" -r '.message // .error // empty' "${tmp_response}" 2>/dev/null || true)"
+		[ -z "${error_reason}" ] && [ -s "${tmp_response}" ] && error_reason="$("${CAT}" "${tmp_response}" 2>/dev/null)"
+		"${PRINTF}" '%s\n' "Error ${PROJECT_HTTP_CODE:-UNKNOWN}: ${error_reason:-Failed to inspect GitLab project ${repository_ownername}/${repository_name}}" >&2
 		exit 1
 		;;
 esac
+
 
 exit 0

@@ -125,10 +125,10 @@ current_date="$(${DATE})"
 set +e
 if [ "${content_type}" = "HTML" ]
 then
-	"${SENDEMAIL}" -o tls=no -o message-content-type=html -f "${from_address}" -t "${target_address}" -s "${smtp_server}" -xu "${username}" -xp "${password}" -u "${subject} ${current_date}" -m "${message}"
+	"${SENDEMAIL}" -o tls=yes -o message-content-type=html -f "${from_address}" -t "${target_address}" -s "${smtp_server}" -xu "${username}" -xp "${password}" -u "${subject} ${current_date}" -m "${message}"
 	exit_code="$?"
 else
-	"${SENDEMAIL}" -o tls=no -f "${from_address}" -t "${target_address}" -s "${smtp_server}" -xu "${username}" -xp "${password}" -u "${subject} ${current_date}" -m "${message}"
+	"${SENDEMAIL}" -o tls=yes -f "${from_address}" -t "${target_address}" -s "${smtp_server}" -xu "${username}" -xp "${password}" -u "${subject} ${current_date}" -m "${message}"
 	exit_code="$?"
 fi
 set -e

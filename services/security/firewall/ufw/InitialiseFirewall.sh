@@ -98,9 +98,9 @@ then
 	set +e
 	if [ -n "${vpc_prefix}" ]
 	then
-		ip_addresses="$(printf '%s\n' "${ufw_status}" | "${GREP}" "^443" | "${GREP}" -Fv "${vpc_prefix}" | "${GREP}" -oE "\b([0-9]{1,3}\.){3}[0-9]{1,3}\b")"
+		ip_addresses="$("${PRINTF}" '%s\n' "${ufw_status}" | "${GREP}" "^443" | "${GREP}" -Fv "${vpc_prefix}" | "${GREP}" -oE "\b([0-9]{1,3}\.){3}[0-9]{1,3}\b")"
 	else
-		ip_addresses="$(printf '%s\n' "${ufw_status}" | "${GREP}" "^443" | "${GREP}" -oE "\b([0-9]{1,3}\.){3}[0-9]{1,3}\b")"
+		ip_addresses="$("${PRINTF}" '%s\n' "${ufw_status}" | "${GREP}" "^443" | "${GREP}" -oE "\b([0-9]{1,3}\.){3}[0-9]{1,3}\b")"
 	fi
 	set -e
 

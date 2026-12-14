@@ -193,7 +193,7 @@ escaped_ip_mask="$(escape_sed_rep "${IP_MASK}")"
 "${service_runner}" postgresql restart
 
 set +e
-/usr/bin/sudo -u postgres "${PSQL}" -h 127.0.0.1  -p "${DB_PORT}" template1 < "${init_psql}"
+"${SUDO}" -u postgres "${PSQL}" -h 127.0.0.1  -p "${DB_PORT}" template1 < "${init_psql}"
 psql_exit="$?"
 set -e
 

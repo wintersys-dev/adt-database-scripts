@@ -151,7 +151,7 @@ then
         then
                 DB_N_original="$(${GREP} -o ' [^ ]*archive[^ ]* ' "${postgres_config}" | "${AWK}" '{print $1}' | "${SORT}" -u | "${TAIL}" -1)"
         else
-                DB_N_original="$(printf '%s\n' "${DB_N}" | "${SED}" 's/_archive.*//g')"
+                DB_N_original="$("${PRINTF}" '%s\n' "${DB_N}" | "${SED}" 's/_archive.*//g')"
         fi
 
         DB_N="$("${PRINTF}" '%s\n' "${DB_N}" | "${TR}" '[:upper:]' '[:lower:]')"

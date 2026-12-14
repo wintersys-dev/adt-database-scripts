@@ -41,11 +41,11 @@ tables="$("${connect_to_my_sqldb_script}" "show tables" "yes" "no")"
 
 for table in ${tables}
 do
-        # 1. Try converting directly with session primary-key requirement and strict sql_mode relaxed
-        if ! "${connect_to_my_sqldb_script}" "SET SESSION sql_mode=''; SET SESSION sql_require_primary_key=0; ALTER TABLE \`${table}\` ENGINE = INNODB;" "no" "no" 2>/dev/null
+        sql_query=$(printf "SET SESSION sql_mode=''; SET SESSION sql_require_primary_key=0; ALTER TABLE \140%s\140 ENGINE = INNODB;" "${table}")
+        if ! "$connect_to_my_sqldb_script" "$sql_query" no no 2>/dev/null
         then
-                # 2. Fallback for DBaaS users without SESSION_VARIABLES_ADMIN: add a surrogate primary key and retry
-                if ! "${connect_to_my_sqldb_script}" "SET SESSION sql_mode=''; ALTER TABLE \`${table}\` ADD COLUMN \`adt_pk_id\` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY FIRST, ENGINE = INNODB;" "no" "no"
+                sql_query=$(printf "SET SESSION sql_mode=''; ALTER TABLE \140%s\140 ADD COLUMN \140adt_pk_id\140 BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY FIRST, ENGINE = INNODB;" "${table}")
+                if ! "$connect_to_my_sqldb_script" "$sql_query" no no
                 then
                         "${ECHO}" "WARNING: Failed to convert table '${table}' to INNODB (skipping)" >&2
                 fi

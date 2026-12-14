@@ -87,7 +87,7 @@ then
 fi
 
 # Atomically acquire the lockfile using POSIX noclobber (set -C)
-if ( set -C; printf '%s\n' "$$" > "${lockfile}" ) 2>/dev/null
+if ( set -C; "${PRINTF}" '%s\n' "$$" > "${lockfile}" ) 2>/dev/null
 then
 	lock_acquired="1"
 

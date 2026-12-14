@@ -116,9 +116,11 @@ do
 
 		if [ "${BUILDOS}" = "debian" ]
 		then
-			if [ "`"${extract_build_style_values_script}" "MARIADB" | ${AWK} -F':' '{print $NF}'`" != "cloud-init" ]
+			mariadb_style=$("$extract_build_style_values_script" MARIADB)
+			if [ "${mariadb_style##*:}" != "cloud-init" ]
 			then
-				mariadb_version="`"${extract_build_style_values_script}" "MARIADB" | ${AWK} -F':' '{print $NF}'`"
+				mariadb_version=$("${extract_build_style_values_script}" MARIADB | "$AWK" -F':' '{print $NF}')
+
 				if [ "${mariadb_version}" = "default" ]
 				then
 					${install_command} mariadb-client ${tail_options}
@@ -144,7 +146,7 @@ do
 	"${run_service_command_script}" mariadb enable
 	"${run_service_command_script}" mariadb restart
 
-	count="`${EXPR} ${count} + 1`"
+	count=$((count + 1))
 done
 
 if [ ! -x /usr/bin/mariadb ] && [ "${count}" = "5" ]

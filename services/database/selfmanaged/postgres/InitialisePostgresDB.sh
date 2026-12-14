@@ -88,7 +88,7 @@ else
 fi
 set -e
 
-IP_MASK="$(printf '%s\n' "${IP_MASK}" | "${SED}" 's/%/0/g')"
+IP_MASK="$("${PRINTF}" '%s\n' "${IP_MASK}" | "${SED}" 's/%/0/g')"
 DB_PORT="${DB_PORT:-5432}"
 
 # Strip any leading "<prefix>:::" qualifier if present
@@ -114,7 +114,7 @@ fi
 if [ -f "${HOME}/runtime/restoration_archives/ARCHIVE_ID" ]
 then
         archive_id="$(${CAT} "${HOME}/runtime/restoration_archives/ARCHIVE_ID" | ${SED} -e 's/\./_/g' -e 's/-/_/g' | "${TR}" -d '[:space:]')"
-        base_db_n="$(printf '%s\n' "${DB_N}" | "${SED}" 's/_archive.*//g')"
+        base_db_n="$("${PRINTF}" '%s\n' "${DB_N}" | "${SED}" 's/_archive.*//g')"
         DB_N="${base_db_n}_${archive_id}"
 fi
 
@@ -154,15 +154,15 @@ then
                 DB_N_original="$(printf '%s\n' "${DB_N}" | "${SED}" 's/_archive.*//g')"
         fi
 
-        DB_N="$(printf '%s\n' "${DB_N}" | "${TR}" '[:upper:]' '[:lower:]')"
-        DB_N_original="$(printf '%s\n' "${DB_N_original}" | "${TR}" '[:upper:]' '[:lower:]')"
+        DB_N="$("${PRINTF}" '%s\n' "${DB_N}" | "${TR}" '[:upper:]' '[:lower:]')"
+        DB_N_original="$("${PRINTF}" '%s\n' "${DB_N_original}" | "${TR}" '[:upper:]' '[:lower:]')"
         [ -z "${DB_N_original}" ] && DB_N_original="${DB_N}"
 
         init_psql="${init_dir}/initialiseDB.psql"
 
         escape_sed_rep()
         {
-                printf '%s' "${1}" | "${SED}" -e 's/[\\&|]/\\&/g'
+                "${PRINTF}" '%s' "${1}" | "${SED}" -e 's/[\\&|]/\\&/g'
         }
 
 escaped_db_n="$(escape_sed_rep "${DB_N}")"

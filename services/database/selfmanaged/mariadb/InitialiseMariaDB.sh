@@ -100,7 +100,7 @@ fi
 if [ -f "${HOME}/runtime/restoration_archives/ARCHIVE_ID" ]
 then
 	archive_id="$(${CAT} "${HOME}/runtime/restoration_archives/ARCHIVE_ID" | ${SED} -e 's/\./_/g' -e 's/-/_/g' | "${TR}" -d '[:space:]')"
-	base_db_n="$(printf '%s\n' "${DB_N}" | "${SED}" 's/_archive.*//g')"
+	base_db_n="$("${PRINTF}" '%s\n' "${DB_N}" | "${SED}" 's/_archive.*//g')"
 	DB_N="${base_db_n}_${archive_id}"
 fi
 

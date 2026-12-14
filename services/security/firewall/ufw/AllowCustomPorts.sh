@@ -111,7 +111,7 @@ ufw_rule_exists()
 		src_pattern="${check_ip}"
 	fi
 
-	printf '%s\n' "${status_snapshot}" | "${GREP}" -Eq "^${check_port}(/tcp)?[[:space:]]+(ALLOW|LIMIT)[[:space:]]+${src_pattern}([[:space:]]|$)"
+	"${PRINTF}" '%s\n' "${status_snapshot}" | "${GREP}" -Eq "^${check_port}(/tcp)?[[:space:]]+(ALLOW|LIMIT)[[:space:]]+${src_pattern}([[:space:]]|$)"
 }
 
 updated="0"
@@ -144,9 +144,9 @@ then
 
 		case "${port_token}" in
 			*ipv4*)
-				port="$(printf '%s\n' "${port_token}" | "${AWK}" -F'|' '{print $1}')"
-				ip_address="$(printf '%s\n' "${port_token}" | "${AWK}" -F'|' '{print $4}')"
-				if [ "$(printf '%s\n' "${port_token}" | "${AWK}" -F'|' '{print $6}')" = "DELETE" ]
+				port="$("${PRINTF}" '%s\n' "${port_token}" | "${AWK}" -F'|' '{print $1}')"
+				ip_address="$("${PRINTF}" '%s\n' "${port_token}" | "${AWK}" -F'|' '{print $4}')"
+				if [ "$("${PRINTF}" '%s\n' "${port_token}" | "${AWK}" -F'|' '{print $6}')" = "DELETE" ]
 				then
 					delete="yes"
 				fi
@@ -166,7 +166,7 @@ then
 			cf_ips="$(${CURL} -fsSL --connect-timeout 10 --max-time 30 "https://cloudflare.com" 2>/dev/null || true)"
 			for ip in ${cf_ips}
 			do
-				printf '%s\n' "${ip}" | "${GREP}" -Eq '^[0-9.]+/[0-9]+$' || continue
+				"${PRINTF}" '%s\n' "${ip}" | "${GREP}" -Eq '^[0-9.]+/[0-9]+$' || continue
 
 				if [ "${delete}" = "yes" ]
 				then

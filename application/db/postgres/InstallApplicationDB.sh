@@ -71,7 +71,7 @@ then
 	"${SED}" -i "s/XXXXXXXXXX/${DB_U}/g" ${HOME}/backups/installDB/${WEBSITE_NAME}DB.psql
 	IP_MASK="$("${extract_config_value_script}" 'IPMASK')"
 	"${SED}" -i "s/YYYYYYYYYY/${IP_MASK}/g" ${HOME}/backups/installDB/${WEBSITE_NAME}DB.psql
-	olduser="$(${GREP} 'u........u' ${HOME}/backups/installDB/${WEBSITE_NAME}DB.psql | "${SED}" 's/ /\n/g' | grep '^u........u$' | "${HEAD}" -1)"
+	olduser="$(${GREP} 'u........u' ${HOME}/backups/installDB/${WEBSITE_NAME}DB.psql | "${SED}" 's/ /\n/g' | "${GREP}" '^u........u$' | "${HEAD}" -1)"
 	if [ "${olduser}" != "" ]
 	then
 		"${SED}" -i "s/${olduser}/${DB_U}/g" ${HOME}/backups/installDB/${WEBSITE_NAME}DB.psql

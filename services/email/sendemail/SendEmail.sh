@@ -106,6 +106,15 @@ case "${email_provider}" in
 	3)
 		smtp_server="email-smtp.eu-west-1.amazonaws.com:587"
 		;;
+	4)
+		smtp_server="mail.smtp2go.com:587"
+		;;
+	5)
+		smtp_server="smtp.sendgrid.net:587"
+		;;
+	6)
+		smtp_server="smtp.elasticemail.com:587"
+		;;
 	*)
 		"${ECHO}" "Error: Unsupported or unconfigured EMAILPROVIDER value '${email_provider}'." >&2
 		exit 1

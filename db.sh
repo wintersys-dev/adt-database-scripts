@@ -91,7 +91,7 @@ fi
 "${CHOWN}" ${SERVER_USER}:root ${HOME}/.ssh
 "${CHMOD}" 750 ${HOME}/.ssh
 
-"${ECHO}" 'export HOME=`/bin/cat /home/homedir.dat` && /bin/sh ${@}' > "${RUN}"
+printf '%s\n' 'export HOME=$(/bin/cat /home/homedir.dat) && /bin/sh "$@"' > "${RUN}"
 "${CHOWN}" ${SERVER_USER}:root "${RUN}"
 "${CHMOD}" 750 "${RUN}"
 

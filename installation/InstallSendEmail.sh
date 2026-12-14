@@ -85,12 +85,12 @@ do
 	then
 		if [ "${BUILDOS}" = "ubuntu" ]
 		then
-			eval ${install_command} sendemail ${tail_options}
+			eval ${install_command} libnet-ssleay-perl libio-socket-ssl-perl sendemail ${tail_options}		
 		fi
 
 		if [ "${BUILDOS}" = "debian" ]
 		then
-			eval ${install_command} sendemail ${tail_options}
+			eval ${install_command} libnet-ssleay-perl libio-socket-ssl-perl sendemail ${tail_options}
 		fi
 	fi
 	count="$((count + 1))"

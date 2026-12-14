@@ -124,7 +124,7 @@ fi
 # 2. Idempotent TCP Wrappers (/etc/hosts.allow & /etc/hosts.deny)
 if [ -n "${VPC_IP_RANGE}" ]
 then
-	vpc_prefix="$(printf '%s\n' "${VPC_IP_RANGE}" | "${AWK}" -F'.' '{print $1 "." $2 "." $3 "."}')"
+	vpc_prefix="$("${PRINTF}" '%s\n' "${VPC_IP_RANGE}" | "${AWK}" -F'.' '{print $1 "." $2 "." $3 "."}')"
 	allow_vpc="sshd : ${vpc_prefix}"
 	if [ ! -f /etc/hosts.allow ] || ! "${GREP}" -Fqx "${allow_vpc}" /etc/hosts.allow
 	then

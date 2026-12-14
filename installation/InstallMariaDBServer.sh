@@ -113,7 +113,7 @@ do
 					fi
 					#At the time of writing this script doesn't support Ubuntu 26.04 so the default for the OS will have to be used
 					#until such time as the script supports it and then you should be all set to use non default versions on 26.04
-					"${CURL}" -LsS https://downloads.mariadb.com/MariaDB/mariadb_repo_setup | sudo bash -s -- --mariadb-server-version="mariadb-${mariadb_version}" --os-type="${os_type}" --os-version="${os_version}" --arch='amd64' --skip-maxscale
+					"${CURL}" -LsS https://downloads.mariadb.com/MariaDB/mariadb_repo_setup | ${SUDO} ${BASH} -s -- --mariadb-server-version="mariadb-${mariadb_version}" --os-type="${os_type}" --os-version="${os_version}" --arch='amd64' --skip-maxscale
 					${install_command} mariadb-server ${tail_options}
 				fi
 			fi
@@ -133,7 +133,7 @@ do
 						os_type="debian"
 						os_version="trixie"
 					fi
-					"${CURL}" -LsS https://downloads.mariadb.com/MariaDB/mariadb_repo_setup | sudo bash -s -- --mariadb-server-version="mariadb-${mariadb_version}" --os-type="${os)type}" --os-version="${os_version}" --arch='amd64' --skip-maxscale
+					"${CURL}" -LsS https://downloads.mariadb.com/MariaDB/mariadb_repo_setup | ${SUDO} ${BASH} -s -- --mariadb-server-version="mariadb-${mariadb_version}" --os-type="${os)type}" --os-version="${os_version}" --arch='amd64' --skip-maxscale
 					${install_command} mariadb-server ${tail_options}
 				fi
 			fi

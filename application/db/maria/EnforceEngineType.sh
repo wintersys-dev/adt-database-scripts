@@ -41,10 +41,10 @@ tables="$("${connect_to_my_sqldb_script}" "show tables" "yes" "no")"
 
 for table in ${tables}
 do
-        sql_query=$(printf "SET SESSION sql_mode=''; SET SESSION sql_require_primary_key=0; ALTER TABLE \140%s\140 ENGINE = INNODB;" "${table}")
+        sql_query=$("${PRINTF}" "SET SESSION sql_mode=''; SET SESSION sql_require_primary_key=0; ALTER TABLE \140%s\140 ENGINE = INNODB;" "${table}")
         if ! "$connect_to_my_sqldb_script" "$sql_query" no no 2>/dev/null
         then
-                sql_query=$(printf "SET SESSION sql_mode=''; ALTER TABLE \140%s\140 ADD COLUMN \140adt_pk_id\140 BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY FIRST, ENGINE = INNODB;" "${table}")
+                sql_query=$("${PRINTF}" "SET SESSION sql_mode=''; ALTER TABLE \140%s\140 ADD COLUMN \140adt_pk_id\140 BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY FIRST, ENGINE = INNODB;" "${table}")
                 if ! "$connect_to_my_sqldb_script" "$sql_query" no no
                 then
                         "${ECHO}" "WARNING: Failed to convert table '${table}' to INNODB (skipping)" >&2

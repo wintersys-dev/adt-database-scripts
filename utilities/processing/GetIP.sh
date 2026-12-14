@@ -44,5 +44,5 @@ then
 fi
 
 private_ip_anchor="$("${extract_config_value_script}" 'VPCIPRANGE' | "${AWK}" -F'.' '{print $1}')"
-"${NMCLI}" -p device show | grep "IP4\.ADDRESS\[1\]" | "${AWK}" '{print $NF}' | "${GREP}" "^${private_ip_anchor}\." | "${SED}" "s,/.*,," | "${TAIL}" -1
+"${NMCLI}" -p device show | "${GREP}" "IP4\.ADDRESS\[1\]" | "${AWK}" '{print $NF}' | "${GREP}" "^${private_ip_anchor}\." | "${SED}" "s,/.*,," | "${TAIL}" -1
 "${store_config_value_script}" 'MYIP' "${IP}"

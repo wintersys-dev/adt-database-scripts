@@ -101,7 +101,7 @@ do
 
                         ${update_command}
 
-                        ${install_command} ca-certificates gnupg debconf-utils
+                        ${install_command} ca-certificates gnupg debconf-utils ${tail_options}
 
                         # --------------------------------------------------
                         # Download MySQL APT configuration
@@ -136,7 +136,7 @@ EOF
                         # Install Oracle MySQL Server
                         # --------------------------------------------------
 
-                        ${install_command} mysql-server
+                        ${install_command} mysql-server ${tail_options}
 
                         # --------------------------------------------------
                         # Verify installation
@@ -162,7 +162,7 @@ EOF
 
                         ${update_command}
 
-                        ${install_command} ca-certificates gnupg debconf-utils
+                        ${install_command} ca-certificates gnupg debconf-utils ${tail_options}
 
                         # --------------------------------------------------
                         # Download MySQL APT configuration
@@ -197,7 +197,7 @@ EOF
                         # Install Oracle MySQL Server
                         # --------------------------------------------------
 
-                        ${install_command} mysql-server
+                        ${install_command} mysql-server ${tail_options}
 
                         # --------------------------------------------------
                         # Verify installation

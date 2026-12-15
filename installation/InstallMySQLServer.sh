@@ -88,136 +88,122 @@ do
         then
                 if [ "${BUILDOS}" = "ubuntu" ]
                 then
-# --------------------------------------------------
-# MySQL configuration
-# --------------------------------------------------
+                        # --------------------------------------------------
+                        # MySQL configuration
+                        # --------------------------------------------------
 
-MYSQL_SERIES="mysql-8.4-lts"
-MYSQL_APT_CONFIG="mysql-apt-config_0.8.40-1_all.deb"
+                        MYSQL_SERIES="mysql-8.4-lts"
+                        MYSQL_APT_CONFIG="mysql-apt-config_0.8.40-1_all.deb"
 
-# --------------------------------------------------
-# Install prerequisites
-# --------------------------------------------------
+                        # --------------------------------------------------
+                        # Install prerequisites
+                        # --------------------------------------------------
 
-${update_command}
+                        ${update_command}
 
-${install_command} ca-certificates gnupg debconf-utils
+                        ${install_command} ca-certificates gnupg debconf-utils
 
-# --------------------------------------------------
-# Download MySQL APT configuration
-# --------------------------------------------------
+                        # --------------------------------------------------
+                        # Download MySQL APT configuration
+                        # --------------------------------------------------
+        
+                        ${WGET} -O "/tmp/${MYSQL_APT_CONFIG}" "https://dev.mysql.com/get/${MYSQL_APT_CONFIG}"
 
-${WGET} -O "/tmp/${MYSQL_APT_CONFIG}" "https://dev.mysql.com/get/${MYSQL_APT_CONFIG}"
+                        # --------------------------------------------------
+                        # Preconfigure MySQL APT repository
+                        # --------------------------------------------------
 
-# --------------------------------------------------
-# Preconfigure MySQL APT repository
-# --------------------------------------------------
-
-${DPKG_SET_SELECTIONS} <<EOF
+                        ${DPKG_SET_SELECTIONS} <<EOF
 mysql-apt-config mysql-apt-config/select-server select ${MYSQL_SERIES}
 mysql-apt-config mysql-apt-config/select-product select Ok
 EOF
 
-# --------------------------------------------------
-# Install repository configuration non-interactively
-# --------------------------------------------------
+                        # --------------------------------------------------
+                        # Install repository configuration non-interactively
+                        # --------------------------------------------------
 
-DEBIAN_FRONTEND=noninteractive ${DPKG} -i "/tmp/${MYSQL_APT_CONFIG}"
+                        DEBIAN_FRONTEND=noninteractive ${DPKG} -i "/tmp/${MYSQL_APT_CONFIG}"
 
-${RM} -f "/tmp/${MYSQL_APT_CONFIG}"
+                        ${RM} -f "/tmp/${MYSQL_APT_CONFIG}"
 
-# --------------------------------------------------
-# Update package information
-# --------------------------------------------------
+                        # --------------------------------------------------
+                        # Update package information
+                        # --------------------------------------------------
 
-${update_command}
+                        ${update_command}
 
-# --------------------------------------------------
-# Install Oracle MySQL Server
-# --------------------------------------------------
+                        # --------------------------------------------------
+                        # Install Oracle MySQL Server
+                        # --------------------------------------------------
 
-${install_command} mysql-server
+                        ${install_command} mysql-server
 
-# --------------------------------------------------
-# Verify installation
-# --------------------------------------------------
+                        # --------------------------------------------------
+                        # Verify installation
+                        # --------------------------------------------------
 
-${MYSQL} --version
+                        ${MYSQL} --version
 
                 fi
 
                 if [ "${BUILDOS}" = "debian" ]
                 then
 
+                        # --------------------------------------------------
+                        # MySQL configuration
+                        # --------------------------------------------------
 
-# --------------------------------------------------
-# MySQL configuration
-# --------------------------------------------------
+                        MYSQL_SERIES="mysql-8.4-lts"
+                        MYSQL_APT_CONFIG="mysql-apt-config_0.8.40-1_all.deb"
 
-MYSQL_SERIES="mysql-8.4-lts"
-MYSQL_APT_CONFIG="mysql-apt-config_0.8.40-1_all.deb"
+                        # --------------------------------------------------
+                        # Install prerequisites
+                        # --------------------------------------------------
 
-# --------------------------------------------------
-# Install prerequisites
-# --------------------------------------------------
+                        ${update_command}
 
-apt-get update
+                        ${install_command} ca-certificates gnupg debconf-utils
 
-apt-get install -y \
-    ca-certificates \
-    gnupg \
-    debconf-utils
+                        # --------------------------------------------------
+                        # Download MySQL APT configuration
+                        # --------------------------------------------------
+        
+                        ${WGET} -O "/tmp/${MYSQL_APT_CONFIG}" "https://dev.mysql.com/get/${MYSQL_APT_CONFIG}"
 
-# --------------------------------------------------
-# Download MySQL APT configuration
-# --------------------------------------------------
+                        # --------------------------------------------------
+                        # Preconfigure MySQL APT repository
+                        # --------------------------------------------------
 
-wget -O "/tmp/${MYSQL_APT_CONFIG}" \
-    "https://dev.mysql.com/get/${MYSQL_APT_CONFIG}"
-
-# --------------------------------------------------
-# Preconfigure MySQL APT repository
-# --------------------------------------------------
-
-debconf-set-selections <<EOF
+                        ${DPKG_SET_SELECTIONS} <<EOF
 mysql-apt-config mysql-apt-config/select-server select ${MYSQL_SERIES}
 mysql-apt-config mysql-apt-config/select-product select Ok
 EOF
 
-# --------------------------------------------------
-# Install repository configuration non-interactively
-# --------------------------------------------------
+                        # --------------------------------------------------
+                        # Install repository configuration non-interactively
+                        # --------------------------------------------------
 
-DEBIAN_FRONTEND=noninteractive \
-    dpkg -i "/tmp/${MYSQL_APT_CONFIG}"
+                        DEBIAN_FRONTEND=noninteractive ${DPKG} -i "/tmp/${MYSQL_APT_CONFIG}"
 
-rm -f "/tmp/${MYSQL_APT_CONFIG}"
+                        ${RM} -f "/tmp/${MYSQL_APT_CONFIG}"
 
-# --------------------------------------------------
-# Update package information
-# --------------------------------------------------
+                        # --------------------------------------------------
+                        # Update package information
+                        # --------------------------------------------------
 
-apt-get update
+                        ${update_command}
 
-# --------------------------------------------------
-# Install Oracle MySQL Server
-# --------------------------------------------------
+                        # --------------------------------------------------
+                        # Install Oracle MySQL Server
+                        # --------------------------------------------------
 
-DEBIAN_FRONTEND=noninteractive \
-    apt-get install -y mysql-server
+                        ${install_command} mysql-server
 
-# --------------------------------------------------
-# Verify installation
-# --------------------------------------------------
+                        # --------------------------------------------------
+                        # Verify installation
+                        # --------------------------------------------------
 
-mysql --version
-
-# --------------------------------------------------
-# Check MySQL service
-# --------------------------------------------------
-
-systemctl is-active mysql
-
+                        ${MYSQL} --version
 
                 fi
         fi

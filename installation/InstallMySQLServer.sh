@@ -1,6 +1,6 @@
 #!/bin/sh
 #: Name:        InstallMySQLServer.sh
-#: Purpose:     This  will install the mysql server. I considered it to be too lengthy a process
+#: Purpose:     This  will install the mysql server. 
 #: Author:      Peter Winter
 #: Date:        16/12/2026
 #: Version:     1.0
@@ -24,14 +24,14 @@
 set -e
 if [ -r /home/homedir.dat ]
 then
-	HOME="$(cat /home/homedir.dat)"
-	[ -r "${HOME}/utilities/config/Environment.sh" ] && . "${HOME}/utilities/config/Environment.sh"
+        HOME="$(cat /home/homedir.dat)"
+        [ -r "${HOME}/utilities/config/Environment.sh" ] && . "${HOME}/utilities/config/Environment.sh"
 
-	if [ "${1}" = "-h" ] || [ "${1}" = "--help" ]
-	then
-		"${GREP:-grep}" '^#:' "$0" | "${CUT:-cut}" -c 4-
-		exit 0
-	fi
+        if [ "${1}" = "-h" ] || [ "${1}" = "--help" ]
+        then
+                "${GREP:-grep}" '^#:' "$0" | "${CUT:-cut}" -c 4-
+                exit 0
+        fi
 
 fi
 
@@ -44,14 +44,14 @@ install_my_sql_server_script="${HOME}/runtime/installedsoftware/InstallMySQLServ
 
 if [ "${1}" != "" ]
 then
-	buildos="${1}"
+        buildos="${1}"
 fi
 
 if [ "${buildos}" = "" ]
 then
-	BUILDOS="$("${extract_config_value_script}" 'BUILDOS')"
+        BUILDOS="$("${extract_config_value_script}" 'BUILDOS')"
 else
-	BUILDOS="${buildos}"
+        BUILDOS="${buildos}"
 fi
 
 BUILDOS_VERSION="$("${extract_config_value_script}" 'BUILDOSVERSION')"
@@ -61,20 +61,20 @@ options=""
 tail_options=""
 if [ "$("${extract_build_style_values_script}" "PACKAGEMANAGER" | ${AWK} -F':' '{print $NF}')" = "apt" ]
 then
-	manager="${APT}"
-	options="-o DPkg::Lock::Timeout=-1 -o Dpkg::Use-Pty=0 -qq -y"
+        manager="${APT}"
+        options="-o DPkg::Lock::Timeout=-1 -o Dpkg::Use-Pty=0 -qq -y"
 elif [ "$("${extract_build_style_values_script}" "PACKAGEMANAGER" | ${AWK} -F':' '{print $NF}')" = "apt-get" ]
 then
-	manager="${APT_GET}"
-	options="-o DPkg::Lock::Timeout=-1 -o Dpkg::Use-Pty=0 -qq -y"
+        manager="${APT_GET}"
+        options="-o DPkg::Lock::Timeout=-1 -o Dpkg::Use-Pty=0 -qq -y"
 elif [ "$("${extract_build_style_values_script}" "PACKAGEMANAGER" | ${AWK} -F':' '{print $NF}')" = "nala" ]
 then
-	manager="${nala_wrapper_script}"
-	tail_options="-y"
+        manager="${nala_wrapper_script}"
+        tail_options="-y"
 elif [ "$("${extract_build_style_values_script}" "PACKAGEMANAGER" | ${AWK} -F':' '{print $NF}')" = "aptitude" ]
 then
-	manager="${aptitude_wrapper_script}"
-	options="-y -o Dpkg::Options::='--force-confdef' -o Dpkg::Options::='--force-confold'"
+        manager="${aptitude_wrapper_script}"
+        options="-y -o Dpkg::Options::='--force-confdef' -o Dpkg::Options::='--force-confold'"
 fi
 
 export DEBIAN_FRONTEND=noninteractive
@@ -82,73 +82,49 @@ install_command="${manager} ${options} install "
 update_command="${manager} ${options} update "
 
 count="0"
-while [ ! -f /usr/bin/mysqld_safe ] && [ "${count}" -lt "5" ]
+while [ ! -f ${MYSQL} ] && [ "${count}" -lt "5" ]
 do
-	if [ "${manager}" != "" ]
-	then
-		if [ "${BUILDOS}" = "ubuntu" ]
-		then
-			minor_version="$("${extract_build_style_values_script}" "MYSQL" | ${AWK} -F':' '{print $NF}')"
-			major_version="$(${ECHO} ${minor_version} | ${CUT} -d '.' -f 1,2)"
-			if [ "${minor_version}" = "default" ]
-			then
-				${update_command}
-				${install_command} mysql-server ${tail_options}
-			else
-				"${WGET}" https://dev.mysql.com/get/downloads/mysql-${major_version}/mysql-server_${minor_version}-1ubuntu${BUILDOS_VERSION}_amd64.deb-bundle.tar
-				"${TAR}" -xvf ./mysql-server_${minor_version}-1ubuntu${BUILDOS_VERSION}_amd64.deb-bundle.tar -C /opt
-				"${RM}" ./mysql-server_${minor_version}-1ubuntu${BUILDOS_VERSION}_amd64.deb-bundle.tar
-				${install_command} libmecab2 ${tail_options}
+        if [ "${manager}" != "" ]
+        then
+                if [ "${BUILDOS}" = "ubuntu" ]
+                then
+                        # Update package information
+                        ${update_command} || exit 1
 
-				DEBIAN_FRONTEND=noninteractive "${DPKG_PRECONFIGURE}" ./mysql-community-server_*.deb
-				"${DPKG}" -i /opt/mysql-common_*.deb
-				"${DPKG}" -i /opt/mysql-community-client-plugins_*.deb
-				"${DPKG}" -i /opt/mysql-community-client-core_*.deb
-				"${DPKG}" -i /opt/mysql-community-client_*.deb
-				"${DPKG}" -i /opt/mysql-client_*.deb
-				"${DPKG}" -i /opt/mysql-community-server-core_*.deb
-				"${DPKG}" -i /opt/mysql-community-server_*.deb
-				"${DPKG}" -i /opt/mysql-server_*.deb
-				"${RM}" /opt/*mysql*
-			fi
-		fi
+                        # Install latest MySQL Server
+                        ${install_command} mysql-server ${tail_options} || exit 1
 
-		if [ "${BUILDOS}" = "debian" ]
-		then
-			minor_version="$("${extract_build_style_values_script}" "MYSQL" | ${AWK} -F':' '{print $NF}')"
-			major_version="$(${ECHO} ${minor_version} | ${CUT} -d '.' -f 1,2)"
+                        # Verify installation
+                        ${MYSQL} --version
 
-			if [ "${minor_version}" = "default" ]
-			then
-				minor_version="9.7.0"
-				major_version="9.7"
-			fi
+                        # Check service status
+                        ${HOME}/utilities/processing/RunServiceCommand.sh mysql status
+                fi
 
-			#	/usr/bin/wget https://deb.debian.org/debian/pool/main/liba/libaio/libaio1_0.3.113-4_amd64.deb -O /opt/libaio1_0.3.113-4_amd64.deb
-			#		${install_command} /opt/libaio1_0.3.113-4_amd64.deb
-			${install_command} libaio1t64 ${tail_options}
-			"${WGET}" https://dev.mysql.com/get/downloads/mysql-${major_version}/mysql-server_${minor_version}-1debian${BUILDOS_VERSION}_amd64.deb-bundle.tar
-			"${TAR}" -xvf ./mysql-server_${minor_version}-1debian${BUILDOS_VERSION}_amd64.deb-bundle.tar -C /opt
-			"${RM}" ./mysql-server_${minor_version}-1debian${BUILDOS_VERSION}_amd64.deb-bundle.tar
-			${install_command} libmecab2 libnuma1 psmisc ${tail_options}
-			DEBIAN_FRONTEND=noninteractive "${DPKG_PRECONFIGURE}" /opt/mysql-community-server_*.deb
-			"${DPKG}" -i /opt/mysql-common_*.deb
-			"${DPKG}" -i /opt/mysql-community-client-plugins_*.deb
-			"${DPKG}" -i /opt/mysql-community-client-core_*.deb
-			"${DPKG}" -i /opt/mysql-community-client_*.deb
-			"${DPKG}" -i /opt/mysql-client_*.deb
-			"${DPKG}" -i /opt/mysql-community-server-core_*.deb
-			"${DPKG}" -i /opt/mysql-community-server_*.deb
-			"${DPKG}" -i /opt/mysql-server_*.deb
-			"${RM}" /opt/*mysql*
-		fi
-	fi
-	count="$((count + 1))"
+                if [ "${BUILDOS}" = "debian" ]
+                then
+
+                        # Update package information
+                        ${update_command} || exit 1
+
+                        # Install latest MySQL Server
+                        ${install_command} mysql-server ${tail_options} || exit 1
+
+                        # Verify installation
+                        ${MYSQL} --version
+
+                        # Check service status
+                        ${HOME}/utilities/processing/RunServiceCommand.sh mysql status  
+
+                fi
+        fi
+
+        count="$((count + 1))"
 done
 
-if [ ! -x /usr/bin/mysqld_safe ] && [ "${count}" = "5" ]
+if [ ! -x ${MYSQL} ] && [ "${count}" = "5" ]
 then
-	"${send_email_script}" "INSTALLATION ERROR MYSQL" "I believe that mysql server hasn't installed correctly, please investigate" "ERROR"
+        "${send_email_script}" "INSTALLATION ERROR MYSQL" "I believe that mysql server hasn't installed correctly, please investigate" "ERROR"
 else
-	"${TOUCH}" "${install_my_sql_server_script}"
+        "${TOUCH}" "${install_my_sql_server_script}"
 fi

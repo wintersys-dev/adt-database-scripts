@@ -88,17 +88,62 @@ do
         then
                 if [ "${BUILDOS}" = "ubuntu" ]
                 then
-                        # Update package information
-                        ${update_command} || exit 1
+# --------------------------------------------------
+# MySQL configuration
+# --------------------------------------------------
 
-                        # Install latest MySQL Server
-                        ${install_command} mysql-server ${tail_options} || exit 1
+MYSQL_SERIES="mysql-8.4-lts"
+MYSQL_APT_CONFIG="mysql-apt-config_0.8.40-1_all.deb"
 
-                        # Verify installation
-                        ${MYSQL} --version
+# --------------------------------------------------
+# Install prerequisites
+# --------------------------------------------------
 
-                        # Check service status
-                        ${HOME}/utilities/processing/RunServiceCommand.sh mysql status
+${update_command}
+
+${install_command} ca-certificates gnupg debconf-utils
+
+# --------------------------------------------------
+# Download MySQL APT configuration
+# --------------------------------------------------
+
+${WGET} -O "/tmp/${MYSQL_APT_CONFIG}" "https://dev.mysql.com/get/${MYSQL_APT_CONFIG}"
+
+# --------------------------------------------------
+# Preconfigure MySQL APT repository
+# --------------------------------------------------
+
+${DPKG_SET_SELECTIONS} <<EOF
+mysql-apt-config mysql-apt-config/select-server select ${MYSQL_SERIES}
+mysql-apt-config mysql-apt-config/select-product select Ok
+EOF
+
+# --------------------------------------------------
+# Install repository configuration non-interactively
+# --------------------------------------------------
+
+DEBIAN_FRONTEND=noninteractive ${DPKG} -i "/tmp/${MYSQL_APT_CONFIG}"
+
+${RM} -f "/tmp/${MYSQL_APT_CONFIG}"
+
+# --------------------------------------------------
+# Update package information
+# --------------------------------------------------
+
+${update_command}
+
+# --------------------------------------------------
+# Install Oracle MySQL Server
+# --------------------------------------------------
+
+${install_command} mysql-server
+
+# --------------------------------------------------
+# Verify installation
+# --------------------------------------------------
+
+${MYSQL} --version
+
                 fi
 
                 if [ "${BUILDOS}" = "debian" ]

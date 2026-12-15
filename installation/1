@@ -1,0 +1,53 @@
+
+#!/bin/sh
+
+# MySQL version to install
+# Use "latest" or specify a version, e.g. "8.4.13.1"
+MYSQL_VERSION="latest"
+
+# Update package information
+${update_command} || exit 1
+
+# Find available MySQL versions
+AVAILABLE_VERSIONS="$(${APT_CACHE} madison mysql-server)"
+
+if [ -z "${AVAILABLE_VERSIONS}" ]; then
+    echo "ERROR: MySQL repository is not configured or no packages are available."
+    exit 1
+fi
+
+# Install latest or specific MySQL version
+if [ "${MYSQL_VERSION}" = "latest" ]; then
+
+    ${install_command} mysql-server ${tail_options} || exit 1
+
+else
+
+    AVAILABLE_VERSION="$(
+        printf '%s\n' "${AVAILABLE_VERSIONS}" |
+        ${AWK} -v version="${MYSQL_VERSION}" '
+            $3 == version || index($3, version "-") == 1 {
+                print $3
+                exit
+            }
+        '
+    )"
+
+    if [ -z "${AVAILABLE_VERSION}" ]; then
+        echo "ERROR: MySQL version ${MYSQL_VERSION} is not available."
+        echo "Available versions:"
+        printf '%s\n' "${AVAILABLE_VERSIONS}"
+        exit 1
+    fi
+
+    ${install_command} \
+        "mysql-server=${AVAILABLE_VERSION}" \
+        ${tail_options} || exit 1
+
+fi
+
+# Verify installation
+${MYSQL} --version || exit 1
+
+# Check service status
+${HOME}/utilities/processing/RunServiceCommand.sh mysql status

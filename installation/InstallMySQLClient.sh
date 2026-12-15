@@ -106,7 +106,7 @@ do
                         # Update package information
                         ${update_command} || exit 1
 
-                        # Install latest MySQL Server
+                        # Install latest MySQL Client
                         ${install_command} mysql-client ${tail_options} || exit 1
 
                         # Verify installation

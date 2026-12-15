@@ -103,50 +103,76 @@ do
 
                 if [ "${BUILDOS}" = "debian" ]
                 then
-                    # MySQL version to install
-                    # Use "latest" or specify a version, e.g. "8.4.13.1"
-                    MYSQL_VERSION="latest"
 
-                    # Update package information    
-                    ${update_command} || exit 1
 
-                    # Find available MySQL versions
-                    AVAILABLE_VERSIONS="$(${APT_CACHE} madison mysql-server)"
+# --------------------------------------------------
+# MySQL configuration
+# --------------------------------------------------
 
-                    if [ -z "${AVAILABLE_VERSIONS}" ]
-                    then
-                        ${ECHO} "ERROR: MySQL repository is not configured or no packages are available."
-                        exit 1
-                    fi
+MYSQL_SERIES="mysql-8.4-lts"
+MYSQL_APT_CONFIG="mysql-apt-config_0.8.40-1_all.deb"
 
-                    # Install latest or specific MySQL version
-                    if [ "${MYSQL_VERSION}" = "latest" ]
-                    then
-                        ${install_command} mysql-server ${tail_options} || exit 1
-                    else
-                        AVAILABLE_VERSION="$("${PRINTF}" '%s\n' "${AVAILABLE_VERSIONS}" | ${AWK} -v version="${MYSQL_VERSION}" ' $3 == version || index($3, version "-") == 1 {
-                            print $3
-                            exit
-                            }
-                            '
-                            )"
+# --------------------------------------------------
+# Install prerequisites
+# --------------------------------------------------
 
-                        if [ -z "${AVAILABLE_VERSION}" ]
-                        then
-                            ${ECHO} "ERROR: MySQL version ${MYSQL_VERSION} is not available."
-                            ${ECHO} "Available versions:"
-                            ${PRINTF} '%s\n' "${AVAILABLE_VERSIONS}"
-                            exit 1
-                        fi
-                        ${install_command} "mysql-server=${AVAILABLE_VERSION}" ${tail_options} || exit 1
+apt-get update
 
-                    fi
+apt-get install -y \
+    ca-certificates \
+    gnupg \
+    debconf-utils
 
-                    # Verify installation
-                    ${MYSQL} --version || exit 1
+# --------------------------------------------------
+# Download MySQL APT configuration
+# --------------------------------------------------
 
-                    # Check service status
-                    ${HOME}/utilities/processing/RunServiceCommand.sh mysql status
+wget -O "/tmp/${MYSQL_APT_CONFIG}" \
+    "https://dev.mysql.com/get/${MYSQL_APT_CONFIG}"
+
+# --------------------------------------------------
+# Preconfigure MySQL APT repository
+# --------------------------------------------------
+
+debconf-set-selections <<EOF
+mysql-apt-config mysql-apt-config/select-server select ${MYSQL_SERIES}
+mysql-apt-config mysql-apt-config/select-product select Ok
+EOF
+
+# --------------------------------------------------
+# Install repository configuration non-interactively
+# --------------------------------------------------
+
+DEBIAN_FRONTEND=noninteractive \
+    dpkg -i "/tmp/${MYSQL_APT_CONFIG}"
+
+rm -f "/tmp/${MYSQL_APT_CONFIG}"
+
+# --------------------------------------------------
+# Update package information
+# --------------------------------------------------
+
+apt-get update
+
+# --------------------------------------------------
+# Install Oracle MySQL Server
+# --------------------------------------------------
+
+DEBIAN_FRONTEND=noninteractive \
+    apt-get install -y mysql-server
+
+# --------------------------------------------------
+# Verify installation
+# --------------------------------------------------
+
+mysql --version
+
+# --------------------------------------------------
+# Check MySQL service
+# --------------------------------------------------
+
+systemctl is-active mysql
+
 
                 fi
         fi

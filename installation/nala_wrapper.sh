@@ -3,7 +3,7 @@
 #: Purpose:     Wintersys Agile Deployment Toolkit wrapper for Nala with S3 cross-tier .deb read-through caching and atomic process locking.
 #: Author:      Peter Winter
 #: Date:        16/12/2026
-#: Version:     1.1
+#: Version:     1.0
 #:
 #: Usage:       nala_wrapper.sh [--refresh-cache] [--cache-ttl <days>] <nala-args...>
 #:              nala_wrapper.sh [-h|--help]
@@ -29,30 +29,17 @@ then
         exit 0
 fi
 
-if [ -r /home/buildhome.dat ]
+if [ -r /home/homedir.dat ]
 then
-        IFS= read -r BUILD_HOME < /home/buildhome.dat || true
+        IFS= read -r HOME < /home/homedir.dat || true
 fi
 
-if [ -z "${BUILD_HOME:-}" ] || [ ! -d "${BUILD_HOME}" ]
+if [ -z "${HOME:-}" ] || [ ! -d "${HOME}" ]
 then
-        echo "ERROR: Invalid BUILD_HOME." >&2
+        echo "ERROR: Invalid HOME." >&2
         exit 1
 fi
 
-log_initial_status_script="${BUILD_HOME}/helpers/services/LogInitialStatusMessage.sh"
-
-[ -x "${log_initial_status_script}" ] || log_initial_status_script="${BUILD_HOME}/utilities/processing/LogInitialStatusMessage.sh"
-
-status()
-{
-        if [ -x "${log_initial_status_script}" ]
-        then
-                "${log_initial_status_script}" "$1"
-        else
-                echo "$1"
-        fi
-}
 
 REFRESH_CACHE="${REFRESH_PKG_CACHE:-0}"
 CACHE_TTL_DAYS="${PKG_CACHE_TTL_DAYS:-7}"
@@ -100,16 +87,16 @@ BUNDLE_RESTORED=0
 
 if [ "${1:-}" = "install" ]
 then
-        status "Preparing to install packages: $*"
+        "${ECHO}" "Preparing to install packages: $*" 
 
     # Purge conflicting firewall persistence packages if installing ufw
     for arg in "$@"
     do
             case "${arg}" in
                     ufw|ufw=*)
-                            if dpkg -s netfilter-persistent >/dev/null 2>&1 || dpkg -s iptables-persistent >/dev/null 2>&1
+                            if "${DPKG}" -s netfilter-persistent >/dev/null 2>&1 || dpkg -s iptables-persistent >/dev/null 2>&1
                             then
-                                    status "Removing conflicting netfilter-persistent packages before installing ufw..."
+                                    "${ECHO}" "Removing conflicting netfilter-persistent packages before installing ufw..."
                                     DEBIAN_FRONTEND=noninteractive apt-get purge -y netfilter-persistent iptables-persistent >/dev/null 2>&1 || true
                             fi
                             break
@@ -120,18 +107,18 @@ then
     if [ -x "${DS_OPS}/MountDatastore.sh" ]
     then
             IS_INSTALL=1
-            OS_CODENAME="$(awk -F= '/^VERSION_CODENAME=/{print $2}' /etc/os-release 2>/dev/null || echo linux)"
-            OS_ARCH="$(dpkg --print-architecture 2>/dev/null || echo amd64)"
+            OS_CODENAME="$("${AWK}" -F= '/^VERSION_CODENAME=/{print $2}' /etc/os-release 2>/dev/null || echo linux)"
+            OS_ARCH="$("${DPKG}" --print-architecture 2>/dev/null || echo amd64)"
             BUNDLE_FILE="${OS_CODENAME}-${OS_ARCH}-debs.tar.gz"
 
-            printf 'APT::Keep-Downloaded-Packages "true";\n' > "${APT_CONFIG}"
-            echo "man-db man-db/auto-update boolean false" | debconf-set-selections 2>/dev/null || true
+            "${PRINTF}" 'APT::Keep-Downloaded-Packages "true";\n' > "${APT_CONFIG}"
+            "${ECHO}" "man-db man-db/auto-update boolean false" | debconf-set-selections 2>/dev/null || true
 
             "${DS_OPS}/MountDatastore.sh" "software-cache" distributed >/dev/null 2>&1 || true
 
             if [ "${REFRESH_CACHE}" -eq 1 ]
             then
-                    status "Cache refresh requested (--refresh-cache). Bypassing S3 cache and fetching from main repositories..."
+                    "${ECHO}" "Cache refresh requested (--refresh-cache). Bypassing S3 cache and fetching from main repositories..."
             elif "${DS_OPS}/GetFromDatastore.sh" "software-cache" "${BUNDLE_FILE}" "${TMP_CACHE}" >/dev/null 2>&1 && \
                     [ -f "${TMP_CACHE}/${BUNDLE_FILE}" ]
     then
@@ -143,23 +130,23 @@ then
 
             if [ "${CREATED_EPOCH}" -gt 0 ] && [ $((NOW_EPOCH - CREATED_EPOCH)) -le $((CACHE_TTL_DAYS * 86400)) ]
             then
-                    cp -n "${TMP_CACHE}/archives/"*.deb "${APT_ARCHIVES}/" 2>/dev/null || true
-                    find "${APT_LISTS}" -maxdepth 1 -type f -delete 2>/dev/null || true
-                    cp -rf "${TMP_CACHE}/lists/"* "${APT_LISTS}/" 2>/dev/null || true
+                    "${CP}" -n "${TMP_CACHE}/archives/"*.deb "${APT_ARCHIVES}/" 2>/dev/null || true
+                    "${FIND}" "${APT_LISTS}" -maxdepth 1 -type f -delete 2>/dev/null || true
+                    "${CP}" -rf "${TMP_CACHE}/lists/"* "${APT_LISTS}/" 2>/dev/null || true
                     RESTORED_COUNT="$(find "${APT_ARCHIVES}" -maxdepth 1 -name '*.deb' | wc -l | tr -d ' ')"
                     BUNDLE_RESTORED=1
-                    status "S3 cache HIT (${BUNDLE_FILE}, age: ${AGE_DAYS}d/${CACHE_TTL_DAYS}d). Staged ${RESTORED_COUNT} cached .deb files."
+                    "${ECHO}" "S3 cache HIT (${BUNDLE_FILE}, age: ${AGE_DAYS}d/${CACHE_TTL_DAYS}d). Staged ${RESTORED_COUNT} cached .deb files."
             else
-                    status "S3 cache EXPIRED (${BUNDLE_FILE}, age: ${AGE_DAYS}d > ${CACHE_TTL_DAYS}d). Fetching fresh packages from main repositories..."
+                    "${ECHO}" "S3 cache EXPIRED (${BUNDLE_FILE}, age: ${AGE_DAYS}d > ${CACHE_TTL_DAYS}d). Fetching fresh packages from main repositories..."
             fi
     else
-            status "S3 cache MISS (${BUNDLE_FILE}). Fetching packages from main repositories..."
+            "${ECHO}" "S3 cache MISS (${BUNDLE_FILE}). Fetching packages from main repositories..."
             fi
 
         # Skip nala update completely on a valid S3 cache hit
         if [ "${BUNDLE_RESTORED}" -eq 0 ]
         then
-                status "Updating package lists from main repositories..."
+                "${ECHO}" "Updating package lists from main repositories..."
                 DEBIAN_FRONTEND=noninteractive nala update < /dev/null
         fi
     fi
@@ -173,7 +160,7 @@ do
         RETRY=$((RETRY + 1))
         STATUS=0
 
-        status "Executing nala (attempt ${RETRY}/${MAX_RETRIES})..."
+        "${ECHO}" "Executing nala (attempt ${RETRY}/${MAX_RETRIES})..."
         if [ -x /usr/bin/eatmydata ]
         then
                 DEBIAN_FRONTEND=noninteractive /usr/bin/eatmydata nala "$@" < /dev/null || STATUS=$?
@@ -190,12 +177,12 @@ do
                 then
                         if [ "${BUNDLE_RESTORED}" -eq 1 ] && [ "${NEW_DOWNLOADS}" -eq 0 ]
                         then
-                                status "Installed packages from S3 cache (${BEFORE_COUNT} cached .deb files available, 0 downloaded from main repositories)."
+                                "${ECHO}" "Installed packages from S3 cache (${BEFORE_COUNT} cached .deb files available, 0 downloaded from main repositories)."
                         elif [ "${BUNDLE_RESTORED}" -eq 1 ] && [ "${NEW_DOWNLOADS}" -gt 0 ]
                         then
-                                status "Installed packages using hybrid S3 cache + main repositories (${BEFORE_COUNT} cached, ${NEW_DOWNLOADS} newly downloaded from main repositories)."
+                                "${ECHO}" "Installed packages using hybrid S3 cache + main repositories (${BEFORE_COUNT} cached, ${NEW_DOWNLOADS} newly downloaded from main repositories)."
                         else
-                                status "Installed packages from main repositories (${NEW_DOWNLOADS} .deb files downloaded)."
+                                "${ECHO}" "Installed packages from main repositories (${NEW_DOWNLOADS} .deb files downloaded)."
                         fi
                 fi
 
@@ -203,40 +190,40 @@ do
         if [ "${IS_INSTALL}" -eq 1 ] && [ "${AFTER_COUNT}" -gt 0 ] && \
                 { [ "${BUNDLE_RESTORED}" -eq 0 ] || [ "${AFTER_COUNT}" -gt "${BEFORE_COUNT}" ]; }
         then
-                status "Packaging ${AFTER_COUNT} .deb files and apt lists into ${BUNDLE_FILE} for S3 software-cache..."
-                mkdir -p "${TMP_CACHE}/upload/archives" "${TMP_CACHE}/upload/lists"
-                date +%s > "${TMP_CACHE}/upload/created_at"
-                cp -f "${APT_ARCHIVES}/"*.deb "${TMP_CACHE}/upload/archives/" 2>/dev/null || true
-                cp -rf "${APT_LISTS}/"* "${TMP_CACHE}/upload/lists/" 2>/dev/null || true
-                rm -rf "${TMP_CACHE}/upload/lists/partial" "${TMP_CACHE}/upload/lists/lock"
+                "${ECHO}" "Packaging ${AFTER_COUNT} .deb files and apt lists into ${BUNDLE_FILE} for S3 software-cache..."
+                "${MKDIR}" -p "${TMP_CACHE}/upload/archives" "${TMP_CACHE}/upload/lists"
+                "${DATE}" +%s > "${TMP_CACHE}/upload/created_at"
+                "${CP}" -f "${APT_ARCHIVES}/"*.deb "${TMP_CACHE}/upload/archives/" 2>/dev/null || true
+                "${CP}" -rf "${APT_LISTS}/"* "${TMP_CACHE}/upload/lists/" 2>/dev/null || true
+                "${RM}" -rf "${TMP_CACHE}/upload/lists/partial" "${TMP_CACHE}/upload/lists/lock"
 
-                tar -czf "${TMP_CACHE}/${BUNDLE_FILE}" -C "${TMP_CACHE}/upload" created_at archives lists
+                "${TAR}" -czf "${TMP_CACHE}/${BUNDLE_FILE}" -C "${TMP_CACHE}/upload" created_at archives lists
                 if "${DS_OPS}/PutToDatastore.sh" "software-cache" "${TMP_CACHE}/${BUNDLE_FILE}" root distributed yes
                 then
-                        status "Successfully uploaded ${BUNDLE_FILE} to S3 software-cache."
+                        "${ECHO}" "Successfully uploaded ${BUNDLE_FILE} to S3 software-cache."
                 else
-                        status "Warning: Cache upload failed for ${BUNDLE_FILE}."
+                        "${ECHO}" "Warning: Cache upload failed for ${BUNDLE_FILE}."
                 fi
         fi
 
-        status "Nala command completed successfully."
+        "${ECHO}" "Nala command completed successfully."
         exit 0
         fi
 
-        status "Warning: Nala failed (attempt ${RETRY}/${MAX_RETRIES}, exit code: ${STATUS}). Repairing and retrying..."
+        "${ECHO}" "Warning: Nala failed (attempt ${RETRY}/${MAX_RETRIES}, exit code: ${STATUS}). Repairing and retrying..."
         if [ "${IS_INSTALL}" -eq 1 ] && [ "${BUNDLE_RESTORED}" -eq 1 ]
         then
-                status "Restored cache may be stale. Refreshing package lists from main repositories..."
+                "${ECHO}" "Restored cache may be stale. Refreshing package lists from main repositories..."
                 BUNDLE_RESTORED=0
                 DEBIAN_FRONTEND=noninteractive nala update < /dev/null || true
         fi
 
-        dpkg --configure -a >/dev/null 2>&1 || true
+        "${DPG}" --configure -a >/dev/null 2>&1 || true
         if [ "${RETRY}" -lt "${MAX_RETRIES}" ]
         then
                 sleep 5
         fi
 done
 
-status "Error: Nala failed after ${MAX_RETRIES} attempts."
+"${ECHO}" "Error: Nala failed after ${MAX_RETRIES} attempts."
 exit "${STATUS}"

@@ -22,8 +22,8 @@
 ####################################################################################
 set -e
 
-BUILD_HOME="$(cat /home/buildhome.dat)"
-[ -r "${BUILD_HOME}/helpers/services/Environment.sh" ] && . "${BUILD_HOME}/helpers/services/Environment.sh"
+HOME="$(cat /home/homedir.dat)"
+[ -r "${HOME}/utilities/config/Environment.sh" ] && . "${HOME}/utilities/config/Environment.sh"
 
 if [ "${1}" = "-h" ] || [ "${1}" = "--help" ]
 then
@@ -31,17 +31,11 @@ then
 	exit 0
 fi
 
-log_status_messages_script="${BUILD_HOME}/helpers/services/LogStatusMessages.sh"
-
-status () {
-        "${log_status_messages_script}" "${1}"
-}
-
-if [ -f ${BUILD_HOME}/installation/software_packages.dat ]
+if [ -f ${HOME}/installation/software_packages.dat ]
 then
-	/bin/cp ${BUILD_HOME}/installation/software_packages.dat ${BUILD_HOME}/configuration
+	/bin/cp ${HOME}/installation/software_packages.dat ${HOME}/runtime
 else
-	status "Failed to obtain base software package list"
+	/bin/echo "Failed to obtain base software package list"
 	exit 1
 fi
  
@@ -56,7 +50,7 @@ do
         then
                 all_packages="${all_packages} ${packages}"
         fi
-done < "${BUILD_HOME}/configuration/software-packages.dat"
+done < "${BUILD_HOME}/runtime/software-packages.dat"
 
 if [ -n "${all_packages}" ]
 then

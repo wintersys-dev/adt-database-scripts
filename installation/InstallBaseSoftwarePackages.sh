@@ -54,5 +54,5 @@ done < "${HOME}/runtime/software_packages.dat"
 
 if [ -n "${all_packages}" ]
 then
-        "${HOME}/installation/nala_wrapper.sh" --machine-type database install ${all_packages} -y --no-install-recommends
+        "${HOME}/installation/nala_wrapper.sh" --machine-type database --cache-driver s3 install ${all_packages} -y --no-install-recommends
 fi

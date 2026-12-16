@@ -137,7 +137,7 @@ then
 			MACHINE_TYPE="$("${CAT:-/bin/cat}" "${HOME}/runtime/MACHINE_TYPE")"
 		elif [ ! -f /home/homedir.dat ] && [ -f /home/buildhome.dat ]
 		then
-			MACHINE_TYPE="buildmachine"
+			MACHINE_TYPE="database"
 		else
 			MACHINE_TYPE="$("${HOSTNAME:-/bin/hostname}" -s | "${AWK:-/usr/bin/awk}" -F'-' '{print $1}' | "${SED:-/bin/sed}" 's/[^a-zA-Z0-9_-]//g')"
 		fi

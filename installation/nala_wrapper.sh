@@ -31,13 +31,15 @@ fi
 
 if [ -r /home/homedir.dat ]
 then
-        IFS= read -r HOME < /home/homedir.dat || true
-fi
+	HOME="$(cat /home/homedir.dat)"
+	[ -r "${HOME}/utilities/config/Environment.sh" ] && . "${HOME}/utilities/config/Environment.sh"
 
-if [ -z "${HOME:-}" ] || [ ! -d "${HOME}" ]
-then
-        echo "ERROR: Invalid HOME." >&2
-        exit 1
+	if [ "${1}" = "-h" ] || [ "${1}" = "--help" ]
+	then
+		"${GREP:-grep}" '^#:' "$0" | "${CUT:-cut}" -c 4-
+		exit 0
+	fi
+
 fi
 
 

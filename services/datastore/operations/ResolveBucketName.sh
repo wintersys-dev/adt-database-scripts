@@ -135,6 +135,9 @@ case "${bucket_type}" in
 	"multi-region")
 		active_bucket="adt-$(${ECHO} "${WEBSITE_URL}" | ${SED} 's/\./-/g')-multi-region"
 		;;
+	"software-cache")
+		active_bucket="adt-$(${ECHO} "${WEBSITE_URL}" | ${SED} 's/\./-/g')-software-cache"
+		;;
 	"webroot-sync")
 		active_bucket="adt-$(${ECHO} ${WEBSITE_URL} | ${SED} 's/\./-/g')-webroot-sync-tunnel$("${ECHO}" ${additional_specifier} | "${SED}" 's:/:-:g')"
 		;;

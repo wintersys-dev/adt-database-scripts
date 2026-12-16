@@ -42,12 +42,6 @@ then
 	DEBIAN_FRONTEND=noninteractive "${APT_GET:-/usr/bin/apt-get}" purge -y ufw </dev/null
 fi
 
-"${ECHO:-/bin/echo}" "iptables-persistent iptables-persistent/autosave_v4 boolean true" | "${DEBCONF_SET_SELECTIONS:-/usr/bin/debconf-set-selections}"
-"${ECHO:-/bin/echo}" "iptables-persistent iptables-persistent/autosave_v6 boolean true" | "${DEBCONF_SET_SELECTIONS:-/usr/bin/debconf-set-selections}"
 DEBIAN_FRONTEND=noninteractive "${NALA:-/usr/bin/nala}" install -y iptables netfilter-persistent iptables-persistent </dev/null
 
-
-# 3. Install iptables-persistent 
-# Note can't use nala_wrapper.sh here
-#"${NALA}" install iptables netfilter-persistent iptables-persistent -y
 

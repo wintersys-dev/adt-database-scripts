@@ -21,7 +21,6 @@
 # You should have received a copy of the GNU General Public License
 # along with The Agile Deployment Toolkit.  If not, see <http://gnu.org>.
 ############################################################################
-set -x
 set -e
 
 HOME="$(cat /home/homedir.dat)"
@@ -45,4 +44,4 @@ upgrade_log="${HOME}/runtime/logs/upgrade_out-$(${DATE} | ${SED} 's/ //g')"
 DEBIAN_FRONTEND=noninteractive "${APT_GET}" -o DPkg::Lock::Timeout=-1 install -y -qq apt-utils psmisc nala s3cmd rclone jq eatmydata python3 python3-venv python3-pip >>${upgrade_log} 2>&1
 ${HOME}/installation/InstallS5CMD.sh >>${upgrade_log} 2>&1
 ${HOME}/services/datastore/InitialiseDatastoreSettings.sh >>${upgrade_log} 2>&1 
-${HOME}/installation/InstallBaseSoftwarePackages.sh >>${upgrade_log} 2>&1 &
+${HOME}/installation/InstallBaseSoftwarePackages.sh >>${upgrade_log} 2>&1 

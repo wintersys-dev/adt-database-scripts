@@ -73,7 +73,7 @@ then
 	options="-o DPkg::Lock::Timeout=-1 -o Dpkg::Use-Pty=0 -qq -y"
 elif [ "$("${extract_build_style_values_script}" "PACKAGEMANAGER" | ${AWK} -F':' '{print $NF}')" = "nala" ]
 then
-	manager="${nala_wrapper_script}"
+	manager="${nala_wrapper_script} --machine-type database "
 	tail_options="-y"
 elif [ "$("${extract_build_style_values_script}" "PACKAGEMANAGER" | ${AWK} -F':' '{print $NF}')" = "aptitude" ]
 then

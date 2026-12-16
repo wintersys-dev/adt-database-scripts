@@ -27,18 +27,18 @@ HOME="$(cat /home/homedir.dat)"
 
 if [ "${1}" = "-h" ] || [ "${1}" = "--help" ]
 then
-	"${GREP:-grep}" '^#:' "$0" | "${CUT:-cut}" -c 4-
-	exit 0
+        "${GREP:-grep}" '^#:' "$0" | "${CUT:-cut}" -c 4-
+        exit 0
 fi
 
 if [ -f ${HOME}/installation/software_packages.dat ]
 then
-	/bin/cp ${HOME}/installation/software_packages.dat ${HOME}/runtime
+        /bin/cp ${HOME}/installation/software_packages.dat ${HOME}/runtime
 else
-	/bin/echo "Failed to obtain base software package list"
-	exit 1
+        /bin/echo "Failed to obtain base software package list"
+        exit 1
 fi
- 
+
 all_packages=""
 
 while IFS= read -r line || [ -n "${line}" ]
@@ -50,9 +50,9 @@ do
         then
                 all_packages="${all_packages} ${packages}"
         fi
-done < "${BUILD_HOME}/runtime/software-packages.dat"
+done < "${HOME}/runtime/software_packages.dat"
 
 if [ -n "${all_packages}" ]
 then
-        "${BUILD_HOME}/installation/nala_wrapper.sh" install ${all_packages} -y --no-install-recommends
+        "${HOME}/installation/nala_wrapper.sh" install ${all_packages} -y --no-install-recommends
 fi

@@ -37,12 +37,12 @@ fi
 
 check_build_style_script="${HOME}/utilities/config/CheckBuildStyle.sh"
 
-if [ "$("${check_build_style_script}" '^FAIL2BAN')" = "1" ]
+if [ "$("${check_build_style_script}" 'FAIL2BAN')" = "1" ]
 then
   ${HOME}/installation/InstallFail2Ban.sh
 fi
 
-if [ "$("${check_build_style_script}" '^FIREWALL:iptables')" = "1" ]
+if [ "$("${check_build_style_script}" 'FIREWALL:iptables')" = "1" ]
 then
   ${HOME}/installation/InstallIPTables.sh
 fi

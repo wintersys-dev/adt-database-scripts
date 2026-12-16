@@ -32,7 +32,16 @@ then
 	exit 0
 fi
 
-${HOME}/installation/nala_wrapper.sh --machine-type database --cache-driver s3 remove ufw -y
-${HOME}/installation/nala_wrapper.sh --machine-type database --cache-driver s3 install -o Dpkg::Options::="--force-confdef" -o Dpkg::Options::="--force-confold" iptables netfilter-persistent iptables-persistent -y
-"${ECHO}" iptables-persistent iptables-persistent/autosave_v4 boolean true | "${SUDO}" debconf-set-selections
-"${ECHO}" iptables-persistent iptables-persistent/autosave_v4 boolean true | "${SUDO}" debconf-set-selections
+# 1. Pre-seed debconf answers BEFORE installing iptables-persistent (v4 AND v6)
+"${ECHO:-/bin/echo}" "iptables-persistent iptables-persistent/autosave_v4 boolean true" | "${DEBCONF_SET_SELECTIONS:-/usr/bin/debconf-set-selections}"
+#"${ECHO:-/bin/echo}" "iptables-persistent iptables-persistent/autosave_v6 boolean true" | "${DEBCONF_SET_SELECTIONS:-/usr/bin/debconf-set-selections}"
+
+# 2. Safely purge ufw only if currently installed
+if "${DPKG:-/usr/bin/dpkg}" -s ufw >/dev/null 2>&1
+then
+	DEBIAN_FRONTEND=noninteractive "${APT_GET:-/usr/bin/apt-get}" purge -y ufw </dev/null
+fi
+
+# 3. Install iptables-persistent cleanly (bypassing the bulk *.deb cache if ufw was in that bundle)
+"${HOME}/installation/nala_wrapper.sh" --cache-driver none install -o Dpkg::Options::="--force-confdef" -o Dpkg::Options::="--force-confold" iptables netfilter-persistent iptables-persistent -y
+

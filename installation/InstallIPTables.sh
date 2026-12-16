@@ -43,5 +43,5 @@ then
 fi
 
 # 3. Install iptables-persistent cleanly (bypassing the bulk *.deb cache if ufw was in that bundle)
-"${HOME}/installation/nala_wrapper.sh" --cache-driver none install -o Dpkg::Options::="--force-confdef" -o Dpkg::Options::="--force-confold" iptables netfilter-persistent iptables-persistent -y
+"${HOME}/installation/nala_wrapper.sh" --cache-driver s3 install -o Dpkg::Options::="--force-confdef" -o Dpkg::Options::="--force-confold" iptables netfilter-persistent iptables-persistent -y
 

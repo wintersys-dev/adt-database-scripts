@@ -23,13 +23,16 @@
 ############################################################################
 set -e
 
-BUILD_HOME="$(cat /home/buildhome.dat)"
-[ -r "${BUILD_HOME}/helpers/services/Environment.sh" ] && . "${BUILD_HOME}/helpers/services/Environment.sh"
-
-if [ "${1}" = "-h" ] || [ "${1}" = "--help" ]
+if [ -r /home/homedir.dat ]
 then
-        "${GREP:-grep}" '^#:' "$0" | "${CUT:-cut}" -c 4-
-        exit 0
+	HOME="$(cat /home/homedir.dat)"
+	[ -r "${HOME}/utilities/config/Environment.sh" ] && . "${HOME}/utilities/config/Environment.sh"
+
+	if [ "${1}" = "-h" ] || [ "${1}" = "--help" ]
+	then
+		"${GREP:-grep}" '^#:' "$0" | "${CUT:-cut}" -c 4-
+		exit 0
+	fi
 fi
 
 check_build_style_script="${HOME}/utilities/config/CheckBuildStyle.sh"

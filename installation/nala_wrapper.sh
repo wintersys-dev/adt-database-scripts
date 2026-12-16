@@ -152,22 +152,21 @@ then
 			"${ECHO:-/bin/echo}" "Cache refresh requested (--refresh-cache). Bypassing ${CACHE_DRIVER} cache and fetching from main repositories..."
 		elif "${DRIVER_DIR}/GetCacheBundle.sh" "${BUNDLE_FILE}" "${TMP_CACHE}" && [ -f "${TMP_CACHE}/${BUNDLE_FILE}" ]
 		then
-			# Extract only created_at first to check TTL before unpacking archives
-			"${TAR:-/bin/tar}" -xzf "${TMP_CACHE}/${BUNDLE_FILE}" -C "${TMP_CACHE}" --no-same-owner created_at 2>/dev/null || true
+			# Decompress once into TMP_CACHE (eliminates 3x gzip passes)
+			"${TAR:-/bin/tar}" -xzf "${TMP_CACHE}/${BUNDLE_FILE}" -C "${TMP_CACHE}" --no-same-owner 2>/dev/null || true
 			CREATED_EPOCH="$("${CAT:-/bin/cat}" "${TMP_CACHE}/created_at" 2>/dev/null || "${ECHO:-/bin/echo}" 0)"
 			NOW_EPOCH="$("${DATE:-/bin/date}" +%s)"
 			AGE_DAYS=$(( (NOW_EPOCH - CREATED_EPOCH) / 86400 ))
 
 			if [ "${CREATED_EPOCH}" -gt 0 ] && [ $((NOW_EPOCH - CREATED_EPOCH)) -le $((CACHE_TTL_DAYS * 86400)) ]
 			then
-				# Stream archives and lists directly into target directories (no intermediate disk copy)
-				"${TAR:-/bin/tar}" -xzf "${TMP_CACHE}/${BUNDLE_FILE}" -C "${APT_ARCHIVES}" --strip-components=1 --no-same-owner archives 2>/dev/null || true
+				"${MV:-/bin/mv}" -f "${TMP_CACHE}/archives/"*.deb "${APT_ARCHIVES}/" 2>/dev/null || true
 				"${FIND:-/usr/bin/find}" "${APT_LISTS}" -maxdepth 1 -type f -delete 2>/dev/null || true
-				"${TAR:-/bin/tar}" -xzf "${TMP_CACHE}/${BUNDLE_FILE}" -C "${APT_LISTS}" --strip-components=1 --no-same-owner lists 2>/dev/null || true
+				"${MV:-/bin/mv}" -f "${TMP_CACHE}/lists/"* "${APT_LISTS}/" 2>/dev/null || true
 
-				RESTORED_COUNT="$("${FIND:-/usr/bin/find}" "${APT_ARCHIVES}" -maxdepth 1 -name '*.deb' | "${WC:-/usr/bin/wc}" -l | "${TR:-/usr/bin/tr}" -d ' ')"
+				RESTORED_COUNT="$("${FIND:-/bin/find}" "${APT_ARCHIVES}" -maxdepth 1 -name '*.deb' | "${WC:-/usr/bin/wc}" -l | "${TR:-/usr/bin/tr}" -d ' ')"
 				BUNDLE_RESTORED=1
-				"${ECHO:-/bin/echo}" "Cache HIT [${CACHE_DRIVER}] (${BUNDLE_FILE}, age: ${AGE_DAYS}d/${CACHE_TTL_DAYS}d). Directly extracted ${RESTORED_COUNT} cached .deb files."
+				"${ECHO:-/bin/echo}" "Cache HIT [${CACHE_DRIVER}] (${BUNDLE_FILE}, age: ${AGE_DAYS}d/${CACHE_TTL_DAYS}d). Staged ${RESTORED_COUNT} cached .deb files."
 			else
 				"${ECHO:-/bin/echo}" "Cache EXPIRED [${CACHE_DRIVER}] (${BUNDLE_FILE}, age: ${AGE_DAYS}d > ${CACHE_TTL_DAYS}d). Fetching fresh packages from main repositories..."
 			fi

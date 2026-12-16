@@ -32,12 +32,12 @@ then
 	exit 0
 fi
 
-if [ ! -d ${BUILD_HOME}/runtime/logs ]
+if [ ! -d ${HOME}/runtime/logs ]
 then
-        "${MKDIR}" ${BUILD_HOME}/runtime/logs
+        "${MKDIR}" ${HOME}/runtime/logs
 fi
 
-upgrade_log="${BUILD_HOME}/runtime/logs/upgrade_out-$(${DATE} | ${SED} 's/ //g')"
+upgrade_log="${HOME}/runtime/logs/upgrade_out-$(${DATE} | ${SED} 's/ //g')"
 "${ECHO}" "INSTALLING BASE SOFTWARE, status of the upgrade process is located at ${upgrade_log}" 
 "${ECHO}" "THIS WILL TAKE A FEW MINUTES, PLEASE WAIT"
 "${YES}" | "${DPKG}" --configure -a

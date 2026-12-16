@@ -206,11 +206,26 @@ do
 	STATUS=0
 
 	"${ECHO:-/bin/echo}" "Executing nala (attempt ${RETRY}/${MAX_RETRIES})..."
-	if [ -x "${EATMYDATA:-/usr/bin/eatmydata}" ]
+	if [ "${IS_INSTALL}" -eq 1 ] && [ "${BUNDLE_RESTORED}" -eq 1 ]
 	then
-		DEBIAN_FRONTEND=noninteractive "${EATMYDATA:-/usr/bin/eatmydata}" "${NALA:-/usr/bin/nala}" "$@" < /dev/null || STATUS=$?
+		"${ECHO:-/bin/echo}" "Fast-path installing ${RESTORED_COUNT} cached .deb files directly via dpkg..."
+		if DEBIAN_FRONTEND=noninteractive "${EATMYDATA:-/usr/bin/eatmydata}" "${DPKG:-/usr/bin/dpkg}" -i --force-confdef --force-confold "${APT_ARCHIVES}/"*.deb </dev/null
+		then
+			STATUS=0
+		else
+			"${ECHO:-/bin/echo}" "Direct dpkg pass reported missing dependencies; falling back to nala..."
+			if [ -x "${EATMYDATA:-/usr/bin/eatmydata}" ]
+			then
+				DEBIAN_FRONTEND=noninteractive "${EATMYDATA:-/usr/bin/eatmydata}" "${NALA:-/usr/bin/nala}" "$@" </dev/null || STATUS=$?
+			else
+				DEBIAN_FRONTEND=noninteractive "${NALA:-/usr/bin/nala}" "$@" </dev/null || STATUS=$?
+			fi
+		fi
+	elif [ -x "${EATMYDATA:-/usr/bin/eatmydata}" ]
+	then
+		DEBIAN_FRONTEND=noninteractive "${EATMYDATA:-/usr/bin/eatmydata}" "${NALA:-/usr/bin/nala}" "$@" </dev/null || STATUS=$?
 	else
-		DEBIAN_FRONTEND=noninteractive "${NALA:-/usr/bin/nala}" "$@" < /dev/null || STATUS=$?
+		DEBIAN_FRONTEND=noninteractive "${NALA:-/usr/bin/nala}" "$@" </dev/null || STATUS=$?
 	fi
 
 	if [ "${STATUS}" -eq 0 ]

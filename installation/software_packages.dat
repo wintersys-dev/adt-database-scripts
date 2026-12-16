@@ -1,0 +1,38 @@
+#The policy is to install all base software that might be used. So, we might be configured to use "elinks" for example in software.dat
+#but we still install lynx and w3m even though they are not used. The idea is that its more error prone to selectively install software
+#based on the configuration than to just install all base software we might need and it also means that we have the flexibility to change
+#from (for example) elinks to lynx with a simple configuration change in software.dat because all the different software types are already
+#installed
+#In other words, we don't selectively install base software packages, we simply install them all
+
+ca-certificates
+clamav
+clamav-daemon
+clamav-freshclam
+clamdscan
+cron
+curl
+snapd
+elinks
+fail2ban
+figlet
+golang-go
+ipcalc
+iptables
+lynx
+unzip
+rsync
+python3-systemd
+python3-dateutil
+libnet-ssleay-perl
+libio-socket-ssl-perl
+sendemail
+shellcheck
+socat
+sshpass
+ssmtp
+mailutils
+sudo
+ufw
+w3m
+whois

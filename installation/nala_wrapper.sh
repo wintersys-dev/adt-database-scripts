@@ -194,6 +194,10 @@ do
 	RETRY=$((RETRY + 1))
 	STATUS=0
 
+	# Skip initramfs rebuilds and man-db indexing during automated server provisioning
+	export INITRD=No
+	"${ECHO:-/bin/echo}" "man-db man-db/auto-update boolean false" | "${DEBCONF_SET_SELECTIONS:-/usr/bin/debconf-set-selections}" 2>/dev/null || true
+
 	"${ECHO:-/bin/echo}" "Executing nala (attempt ${RETRY}/${MAX_RETRIES})..."
 	if [ -x "${EATMYDATA:-/usr/bin/eatmydata}" ]
 	then

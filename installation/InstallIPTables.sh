@@ -42,8 +42,7 @@ then
 	DEBIAN_FRONTEND=noninteractive "${APT_GET:-/usr/bin/apt-get}" purge -y ufw </dev/null
 fi
 
-# 3. Install iptables-persistent cleanly (bypassing the bulk *.deb cache if ufw was in that bundle)
-# Note cache-driver has to be none here or ufw will be reinstalled by nala_wrapper.sh if its in the cache which wipes out netfilter-persistent
-# rather than installing it
-"${HOME}/installation/nala_wrapper.sh" --machine-type database --cache-driver none install -y iptables netfilter-persistent iptables-persistent
+# 3. Install iptables-persistent 
+# Note can't use nala_wrapper.sh here
+"${NALA}" install iptables netfilter-persistent iptables-persistent -y
 

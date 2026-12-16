@@ -47,7 +47,7 @@ REFRESH_CACHE="${REFRESH_PKG_CACHE:-0}"
 CACHE_TTL_DAYS="${PKG_CACHE_TTL_DAYS:-7}"
 APT_ARCHIVES="/var/cache/apt/archives"
 APT_LISTS="/var/lib/apt/lists"
-TMP_CACHE="${BUILD_HOME}/runtime/tmp/nala-cache-$$"
+TMP_CACHE="${HOME}/runtime/tmp/nala-cache-$$"
 APT_CONFIG="/etc/apt/apt.conf.d/99-keep-debs-$$"
 LOCK_FILE="/run/lock/nala-wrapper.lock"
 
@@ -76,13 +76,13 @@ cleanup()
 }
 trap cleanup EXIT HUP INT TERM
 
-mkdir -p /run/lock "${BUILD_HOME}/runtime/tmp" "${TMP_CACHE}"
+mkdir -p /run/lock "${HOME}/runtime/tmp" "${TMP_CACHE}"
 
 # Atomic process lock (automatically released even on kill -9)
 exec 9>"${LOCK_FILE}"
 flock -x 9
-DS_OPS="${BUILD_HOME}/services/datastore/operations"
-[ -d "${DS_OPS}" ] || DS_OPS="${BUILD_HOME}/providerscripts/datastore"
+DS_OPS="${HOME}/services/datastore/operations"
+[ -d "${DS_OPS}" ] || DS_OPS="${HOME}/providerscripts/datastore"
 
 IS_INSTALL=0
 BUNDLE_RESTORED=0
@@ -125,7 +125,7 @@ then
                     [ -f "${TMP_CACHE}/${BUNDLE_FILE}" ]
     then
             # Single-pass extraction directly into staging directory
-            tar -xzf "${TMP_CACHE}/${BUNDLE_FILE}" -C "${TMP_CACHE}" --no-same-owner 2>/dev/null || true
+            "${TAR}" -xzf "${TMP_CACHE}/${BUNDLE_FILE}" -C "${TMP_CACHE}" --no-same-owner 2>/dev/null || true
             CREATED_EPOCH="$(cat "${TMP_CACHE}/created_at" 2>/dev/null || echo 0)"
             NOW_EPOCH="$(date +%s)"
             AGE_DAYS=$(( (NOW_EPOCH - CREATED_EPOCH) / 86400 ))
@@ -172,7 +172,7 @@ do
 
         if [ "${STATUS}" -eq 0 ]
         then
-                AFTER_COUNT="$(find "${APT_ARCHIVES}" -maxdepth 1 -name '*.deb' | wc -l | tr -d ' ')"
+                AFTER_COUNT="$("${FIND}" "${APT_ARCHIVES}" -maxdepth 1 -name '*.deb' | wc -l | tr -d ' ')"
                 NEW_DOWNLOADS=$((AFTER_COUNT - BEFORE_COUNT))
 
                 if [ "${IS_INSTALL}" -eq 1 ]

@@ -32,13 +32,14 @@ then
         exit 0
 fi
 
+check_build_style_script="${HOME}/utilities/config/CheckBuildStyle.sh"
 
-if [ "$(${GREP} "^FAIL2BAN:*" ${HOME}/configuration/software.dat | ${GREP} active)" != "" ]
+if [ "$("${check_build_style_script}" '^FAIL2BAN')" = "1" ]
 then
   ${HOME}/installation/InstallFail2Ban.sh
 fi
 
-if [ "$(${GREP} "^FIREWALL:*" ${HOME}/configuration/software.dat | ${AWK} -F':' '{print $2}')" = "iptables" ]
+if [ "$("${check_build_style_script}" '^FIREWALL:iptables')" = "1" ]
 then
   ${HOME}/installation/InstallIPTables.sh
 fi

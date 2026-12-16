@@ -5,27 +5,27 @@
 #installed
 #In other words, we don't selectively install base software packages, we simply install them all
 
+#snapd
 ca-certificates
 clamav
 clamav-daemon
 clamav-freshclam
 clamdscan
 cron
-curl
-snapd
-elinks
 fail2ban
-figlet
 golang-go
-ipcalc
 iptables
-lynx
+ipcalc
+figlet
+elinks
+curl
 unzip
-rsync
 python3-systemd
 python3-dateutil
 libnet-ssleay-perl
 libio-socket-ssl-perl
+rsync
+lynx
 sendemail
 shellcheck
 socat

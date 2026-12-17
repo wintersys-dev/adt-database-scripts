@@ -42,8 +42,18 @@ upgrade_log="${HOME}/runtime/logs/upgrade_out-$(${DATE} | ${SED} 's/ //g')"
 "${ECHO}" "THIS WILL TAKE A FEW MINUTES, PLEASE WAIT"
 "${YES}" | "${DPKG}" --configure -a
 DEBIAN_FRONTEND=noninteractive "${APT_GET}" update -y -qq
-DEBIAN_FRONTEND=noninteractive "${APT_GET}" install -y -qq nala eatmydata  >>${upgrade_log} 2>&1
-DEBIAN_FRONTEND=noninteractive "${EAT_MY_DATA}" "${NALA}" install -y --no-install-recommends curl jq apt-utils psmisc s3cmd rclone jq python3 python3-venv python3-pip >>${upgrade_log} 2>&1
+DEBIAN_FRONTEND=noninteractive "${APT_GET}" install -y -qq nala eatmydata apt-utils >>${upgrade_log} 2>&1
+
+
+if [ "${firewall}" = "ufw" ]
+then
+        ${HOME}/installation/InstallUFW.sh
+elif [ "${firewall}" = "iptables" ]
+then
+        ${HOME}/installation/InstallIPTables.sh
+fi
+
+DEBIAN_FRONTEND=noninteractive "${EAT_MY_DATA}" "${NALA}" install -y --no-install-recommends curl jq  psmisc s3cmd rclone jq python3 python3-venv python3-pip >>${upgrade_log} 2>&1
 ${HOME}/installation/InstallS5CMD.sh >>${upgrade_log} 2>&1
 ${HOME}/services/datastore/InitialiseDatastoreSettings.sh >>${upgrade_log} 2>&1 
 ${HOME}/installation/InstallBaseSoftwarePackages.sh >>${upgrade_log} 2>&1 &

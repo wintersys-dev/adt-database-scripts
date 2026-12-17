@@ -52,11 +52,14 @@ CREATE TABLE IF NOT EXISTS adt_ops.adt_filesystem_delta_index (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 
-DELETE FROM mysql.user WHERE user='' AND host='%';
+
+DELETE FROM mysql.user WHERE User='';
 DROP DATABASE IF EXISTS test;
+DELETE FROM mysql.db WHERE Db='test' OR Db='test\_%';
 DROP USER IF EXISTS 'mysql'@'localhost';
 DROP USER IF EXISTS 'root'@'localhost';
-flush privileges;
+FLUSH PRIVILEGES;
+
 
 
 

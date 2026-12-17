@@ -232,7 +232,6 @@ if [ -d /var/lib/mysql ]; then
 fi
 
 mkdir -p /var/lib/mysql
-chown mysql:mysql /var/lib/mysql
 chmod 750 /var/lib/mysql
 
 

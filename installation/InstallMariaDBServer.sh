@@ -127,12 +127,25 @@ done
 
 chmod 755 /nix /nix/store
 
-#Re-point /usr/local/bin symlinks directly to the world-traversable /nix/var/nix profile path
-
 for bin_file in /nix/var/nix/profiles/per-user/root/profile/bin/*
 do
         [ -e "${bin_file}" ] && ln -sf "${bin_file}" "/usr/local/bin/$(basename "${bin_file}")"
 done
+
+for link in /usr/local/bin/*
+do
+        [ -L "${link}" ] || continue
+        target="$(readlink -f "${link}" 2>/dev/null || true)"
+        case "${target}" in
+                /nix/store/*)
+                        ln -sf "${target}" "${link}"
+                        ;;
+        esac
+done
+
+# 2. Ensure /nix and /nix/store are world-traversable (0755)
+chmod 755 /nix /nix/var /nix/var/nix /nix/var/nix/profiles 2>/dev/null || true
+chmod 755 /nix/store
 
 # 6. Enable and start MariaDB
 systemctl daemon-reload

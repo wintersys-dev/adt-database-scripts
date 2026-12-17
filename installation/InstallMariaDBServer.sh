@@ -408,6 +408,8 @@ EOF
 
 chmod 644 "$CONFIGDIR/my.cnf"
 
+/bin/ln -sf "$CONFIGDIR/my.cnf" /etc/my.cnf
+
 # ==================================================
 # Initialise database
 # ==================================================

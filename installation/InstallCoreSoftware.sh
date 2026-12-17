@@ -37,6 +37,11 @@ then
         "${MKDIR}" ${HOME}/runtime/logs
 fi
 
+extract_config_value_script="${HOME}/utilities/config/ExtractConfigValue.sh"
+extract_build_style_values_script="${HOME}/utilities/config/ExtractBuildStyleValues.sh"
+check_config_value_script="${HOME}/utilities/config/CheckConfigValue.sh"
+run_service_command_script="${HOME}/utilities/processing/RunServiceCommand.sh"
+
 upgrade_log="${HOME}/runtime/logs/upgrade_out-$(${DATE} | ${SED} 's/ //g')"
 "${ECHO}" "INSTALLING BASE SOFTWARE, status of the upgrade process is located at ${upgrade_log}" 
 "${ECHO}" "THIS WILL TAKE A FEW MINUTES, PLEASE WAIT"

@@ -1,0 +1,93 @@
+#!/bin/sh
+#: Name:        InstallPostgres.sh
+#: Purpose:     Installs PostgreSQL from the official PGDG repository via nala_wrapper.sh (with S3 caching) and configures port and network access.
+#: Author:      Peter Winter
+#: Date:        17/12/2026
+#: Version:     1.0
+#:
+#: Usage:       InstallPostgres.sh [-h|--help]
+###################################################################################
+# License Agreement:
+# This file is part of The Wintersys Agile Deployment Toolkit.
+# The Agile Deployment Toolkit is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+# The Agile Deployment Toolkit is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+# You should have received a copy of the GNU General Public License
+# along with The Agile Deployment Toolkit.  If not, see <http://gnu.org>.
+####################################################################################
+set -e
+
+if [ "${1:-}" = "-h" ] || [ "${1:-}" = "--help" ]
+then
+	"${GREP:-/bin/grep}" '^#:' "$0" | "${CUT:-/usr/bin/cut}" -c 4-
+	exit 0
+fi
+
+if [ -r /home/homedir.dat ]
+then
+	IFS= read -r HOME < /home/homedir.dat || true
+	[ -r "${HOME}/utilities/config/Environment.sh" ] && . "${HOME}/utilities/config/Environment.sh"
+elif [ -r /home/buildhome.dat ]
+then
+	IFS= read -r HOME < /home/buildhome.dat || true
+	[ -r "${HOME}/helpers/services/Environment.sh" ] && . "${HOME}/helpers/services/Environment.sh"
+fi
+
+if [ -z "${HOME:-}" ] || [ ! -d "${HOME}" ]
+then
+	"${ECHO:-/bin/echo}" "ERROR: Invalid HOME." >&2
+	exit 1
+fi
+
+extract_config_value_script="${HOME}/utilities/config/ExtractConfigValue.sh"
+DB_PORT=""
+[ -x "${extract_config_value_script}" ] && DB_PORT="$("${extract_config_value_script}" 'DBPORT' 2>/dev/null || true)"
+[ -z "${DB_PORT}" ] && DB_PORT="5432"
+
+PG_VERSION="17"
+OS_CODENAME="$("${AWK:-/usr/bin/awk}" -F= '/^VERSION_CODENAME=/{print $2}' /etc/os-release 2>/dev/null || "${ECHO:-/bin/echo}" trixie)"
+
+# 1. Configure official PostgreSQL PGDG APT repository non-interactively
+"${INSTALL:-/usr/bin/install}" -d /usr/share/postgresql-common/pgdg
+if [ ! -s /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc ]
+then
+	"${CURL:-/usr/bin/curl}" -fsSL https://postgresql.org \
+		-o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc </dev/null
+fi
+
+"${ECHO:-/bin/echo}" "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://postgresql.org ${OS_CODENAME}-pgdg main" \
+	> /etc/apt/sources.list.d/pgdg.list
+
+# 2. Install PostgreSQL server & client via nala_wrapper.sh (caches .deb files and pgdg lists in S3)
+"${HOME}/installation/nala_wrapper.sh" --machine-type database install -y \
+	"postgresql-${PG_VERSION}" \
+	"postgresql-client-${PG_VERSION}"
+
+# 3. Configure postgresql.conf (listen_addresses, port, and scram-sha-256 auth)
+PG_CONF="/etc/postgresql/${PG_VERSION}/main/postgresql.conf"
+PG_HBA="/etc/postgresql/${PG_VERSION}/main/pg_hba.conf"
+
+if [ -f "${PG_CONF}" ]
+then
+	"${SED:-/bin/sed}" -i "s/^#\?listen_addresses.*/listen_addresses = '*'/" "${PG_CONF}"
+	"${SED:-/bin/sed}" -i "s/^#\?port.*/port = ${DB_PORT}/" "${PG_CONF}"
+	"${SED:-/bin/sed}" -i "s/^#\?password_encryption.*/password_encryption = scram-sha-256/" "${PG_CONF}"
+fi
+
+# 4. Allow private VPC connections in pg_hba.conf using scram-sha-256
+if [ -f "${PG_HBA}" ] && ! "${GREP:-/bin/grep}" -q '10\.0\.0\.0/8' "${PG_HBA}"
+then
+	"${ECHO:-/bin/echo}" "host    all             all             10.0.0.0/8              scram-sha-256" >> "${PG_HBA}"
+fi
+
+# 5. Enable and restart PostgreSQL cleanly
+/bin/systemctl daemon-reload
+/bin/systemctl enable --now postgresql
+/bin/systemctl restart postgresql
+
+"${ECHO:-/bin/echo}" "PostgreSQL ${PG_VERSION} installed and running on port ${DB_PORT}."

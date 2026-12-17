@@ -41,32 +41,21 @@ install_maria_db_client_script="${HOME}/installation/InstallMariaDBClient.sh"
 install_my_sql_client_script="${HOME}/installation/InstallMySQLClient.sh"
 install_postgres_client_script="${HOME}/installation/InstallPostgresClient.sh"
 
-if [ "${1}" != "" ]
-then
-	buildos="${1}"
-fi
-
-if [ "${buildos}" = "" ]
-then
-	BUILDOS="$("${extract_config_value_script}" 'BUILDOS')"
-else
-	BUILDOS="${buildos}"
-fi
 
 if [ "$("${check_config_value_script}" DATABASEINSTALLATIONTYPE:DBaaS)" = "1" ] && [ "$("${check_config_value_script}" DATABASEDBaaSINSTALLATIONTYPE:Maria)" = "1" ]
 then
 	"${install_maria_db_client_script}" ${BUILDOS}
-	"${TOUCH}" ${HOME}/runtime/DATABASE_CLIENT_INSTALLED
 fi
 
 if [ "$("${check_config_value_script}" DATABASEINSTALLATIONTYPE:DBaaS)" = "1" ] && [ "$("${check_config_value_script}" DATABASEDBaaSINSTALLATIONTYPE:MySQL)" = "1" ]
 then
 	"${install_my_sql_client_script}" ${BUILDOS}
-	"${TOUCH}" ${HOME}/runtime/DATABASE_CLIENT_INSTALLED
 fi
 
 if [ "$("${check_config_value_script}" DATABASEINSTALLATIONTYPE:DBaaS)" = "1" ] && [ "$("${check_config_value_script}" DATABASEDBaaSINSTALLATIONTYPE:Postgres)" = "1" ]
 then
 	"${install_postgres_client_script}" ${BUILDOS}
-	"${TOUCH}" ${HOME}/runtime/DATABASE_CLIENT_INSTALLED
 fi
+
+"${TOUCH}" ${HOME}/runtime/DATABASE_CLIENT_INSTALLED
+

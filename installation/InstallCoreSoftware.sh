@@ -47,7 +47,7 @@ DEBIAN_FRONTEND=noninteractive "${APT_GET}" update -y -qq
 DEBIAN_FRONTEND=noninteractive "${APT_GET}" install -y -qq nala eatmydata apt-utils >>${upgrade_log} 2>&1
 
 
-elif [ "$("${check_build_style_script}" 'FIREWALL:ufw')" = "1" ]
+if [ "$("${check_build_style_script}" 'FIREWALL:ufw')" = "1" ]
 then
         ${HOME}/installation/InstallUFW.sh
 elif [ "$("${check_build_style_script}" 'FIREWALL:iptables')" = "1" ]

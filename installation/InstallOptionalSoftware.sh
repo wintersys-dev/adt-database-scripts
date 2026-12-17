@@ -48,4 +48,4 @@ fi
 #  ${HOME}/installation/InstallIPTables.sh
 #fi
 
-${HOME}/installation/InstallDatabase.sh
+${HOME}/installation/InstallDatabase.sh &

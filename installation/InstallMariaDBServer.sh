@@ -55,18 +55,18 @@ if [ ! -f /etc/my.cnf ]
 then
         cat << 'EOF' > /etc/my.cnf
 [client]
-port            = 3306
+port            = 2035
 socket          = /run/mysqld/mysqld.sock
 
 [mysqld]
 user            = mysql
 pid-file        = /run/mysqld/mysqld.pid
 socket          = /run/mysqld/mysqld.sock
-port            = 3306
+port            = 2035
 datadir         = /var/lib/mysql
 tmpdir          = /tmp
 log-error       = /var/log/mysql/error.log
-bind-address    = 127.0.0.1
+bind-address    = 0.0.0.0
 
 !includedir /etc/mysql/conf.d/
 EOF

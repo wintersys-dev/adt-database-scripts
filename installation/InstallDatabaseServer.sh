@@ -41,6 +41,7 @@ install_maria_db_server_script="${HOME}/installation/InstallMariaDBServer.sh"
 install_my_sql_server_script="${HOME}/installation/InstallMySQLServer.sh"
 install_postgres_script="${HOME}/installation/InstallPostgres.sh"
 initialise_database_script="${HOME}/services/database/InitialiseDatabase.sh"
+install_application_db_script="${HOME}/application/InstallApplicationDB.sh"
 
 
 if [ "$("${check_config_value_script}" DATABASEINSTALLATIONTYPE:DBaaS)" = "0" ] && [ "$("${check_config_value_script}" DATABASEINSTALLATIONTYPE:Maria)" = "1" ]
@@ -59,5 +60,6 @@ then
 fi
 
 "${initialise_database_script}"
+"${install_application_db_script}"
 
 "${TOUCH}" ${HOME}/runtime/DATABASE_SERVER_INSTALLED

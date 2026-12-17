@@ -31,6 +31,8 @@ then
         exit 0
 fi
 
+install_log="${HOME}/runtime/logs/base_install-$(${DATE} | ${SED} 's/ //g')"
+
 if [ -f ${HOME}/installation/software_packages.dat ]
 then
         /bin/cp ${HOME}/installation/software_packages.dat ${HOME}/runtime
@@ -54,19 +56,15 @@ done < "${HOME}/runtime/software_packages.dat"
 
 if [ -n "${all_packages}" ]
 then
-        "${HOME}/installation/nala_wrapper.sh" --machine-type database --cache-driver s3 install ${all_packages} -y --no-install-recommends
+        "${HOME}/installation/nala_wrapper.sh" --machine-type database --cache-driver s3 install ${all_packages} -y --no-install-recommends >>${install_log} 2>&1
 fi
 
 check_build_style_script="${HOME}/utilities/config/CheckBuildStyle.sh"
 
 if [ "$("${check_build_style_script}" 'FAIL2BAN')" = "1" ]
 then
-        ${HOME}/installation/InstallFail2Ban.sh
+        ${HOME}/installation/InstallFail2Ban.sh >>${install_log} 2>&1
 fi
 
-#if [ "$("${check_build_style_script}" 'FIREWALL:iptables')" = "1" ]
-#then
-#        ${HOME}/installation/InstallIPTables.sh
-#fi
 
 

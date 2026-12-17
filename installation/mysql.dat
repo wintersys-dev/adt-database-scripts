@@ -1,176 +1,24 @@
-BASE_URL="https://repo.mysql.com/apt/ubuntu/pool/mysql-apt-config/m/mysql-apt-config/"
+curl --proto '=https' --tlsv1.2 -L https://nixos.org/nix/install | sh -s -- --daemon
 
-PACKAGE=$(curl -fsSL "$BASE_URL" |
-  grep -oE 'mysql-apt-config_[0-9.]+-[0-9]+_all\.deb' |
-  sort -Vu |
-  tail -n 1)
+nix profile install nixpkgs#mariadb
 
-wget "${BASE_URL}${PACKAGE}"
+nix profile list
 
-
-  #!/bin/bash
-set -euo pipefail
-
-BASE_URL="https://repo.mysql.com/apt/debian/pool/mysql-apt-config/m/mysql-apt-config/"
-
-# Find the latest package
-PACKAGE=$(curl -fsSL "$BASE_URL" |
-    grep -oE 'mysql-apt-config_[0-9.]+-[0-9]+_all\.deb' |
-    sort -Vu |
-    tail -n 1)
-
-if [ -z "$PACKAGE" ]; then
-    echo "ERROR: Could not find MySQL APT configuration package"
-    exit 1
-fi
-
-echo "Latest package: $PACKAGE"
-
-# Download
-wget -q "${BASE_URL}${PACKAGE}" -O mysql-apt-config.deb
+mariadbd --version
 
 
-  
-
-# Install
-sudo DEBIAN_FRONTEND=noninteractive dpkg -i mysql-apt-config.deb
-
-# Update package lists
-sudo apt-get update
-
-# Install MySQL Server
-sudo DEBIAN_FRONTEND=noninteractive apt-get install -y mysql-server
-
-echo "MySQL installation completed!"
-
-
-mysql without apt
-
-#!/bin/sh
-set -eu
-
-# MySQL configuration
-MYSQL_VERSION="8.4.7"
-MYSQL_ARCHIVE="mysql-${MYSQL_VERSION}-linux-glibc2.28-x86_64.tar.xz"
-MYSQL_URL="https://dev.mysql.com/get/Downloads/MySQL-8.4/${MYSQL_ARCHIVE}"
-
-INSTALL_DIR="/usr/local"
-MYSQL_HOME="${INSTALL_DIR}/mysql"
-MYSQL_EXTRACTED="${INSTALL_DIR}/mysql-${MYSQL_VERSION}-linux-glibc2.28-x86_64"
-
-echo "Installing MySQL ${MYSQL_VERSION}..."
-
-# Check root privileges
-if [ "$(id -u)" -ne 0 ]; then
-    echo "Please run as root." >&2
-    exit 1
-fi
-
-# Download MySQL
-cd /tmp
-
-echo "Downloading MySQL..."
-wget -q --show-progress "$MYSQL_URL" -O "$MYSQL_ARCHIVE"
-
-# Extract archive
-echo "Extracting MySQL..."
-tar -xJf "$MYSQL_ARCHIVE" -C "$INSTALL_DIR"
-
-# Create symbolic link
-ln -sfn "$MYSQL_EXTRACTED" "$MYSQL_HOME"
-
-# Create MySQL group
-if ! getent group mysql >/dev/null 2>&1; then
-    groupadd mysql
-fi
-
-# Create MySQL user
-if ! id mysql >/dev/null 2>&1; then
-    useradd -r -g mysql -s /usr/sbin/nologin mysql
-fi
-
-# Create directories
-mkdir -p "$MYSQL_HOME/data"
-mkdir -p "$MYSQL_HOME/mysql-files"
-
-chown -R mysql:mysql "$MYSQL_HOME"
-chmod 750 "$MYSQL_HOME/mysql-files"
-
-# Initialize MySQL
-echo "Initializing MySQL..."
-
-"$MYSQL_HOME/bin/mysqld" \
-    --initialize \
-    --user=mysql \
-    --basedir="$MYSQL_HOME" \
-    --datadir="$MYSQL_HOME/data" \
-    2> /tmp/mysql-initialization.log
-
-# Start MySQL
-echo "Starting MySQL..."
-
-"$MYSQL_HOME/bin/mysqld_safe" \
-    --user=mysql \
-    --basedir="$MYSQL_HOME" \
-    --datadir="$MYSQL_HOME/data" \
-    &
-
-# Wait for MySQL
-echo "Waiting for MySQL to start..."
-
-i=0
-
-while [ "$i" -lt 30 ]; do
-    if "$MYSQL_HOME/bin/mysqladmin" ping --silent >/dev/null 2>&1; then
-        break
-    fi
-
-    i=$((i + 1))
-    sleep 2
-done
-
-if [ "$i" -eq 30 ]; then
-    echo "ERROR: MySQL failed to start." >&2
-    exit 1
-fi
-
-# Display temporary password
-echo ""
-echo "MySQL installation completed."
-echo ""
-echo "Temporary root password:"
-
-grep 'temporary password' /tmp/mysql-initialization.log || true
-
-echo ""
-echo "Connect using:"
-echo "$MYSQL_HOME/bin/mysql -u root -p"
-
-
-
-
-mariadb
-
-
+paricular version using nix
 
 #!/bin/sh
 set -eu
 
 # MariaDB configuration
-MARIADB_VERSION="11.8.10"
-MARIADB_ARCH="x86_64"
+MARIADB_VERSION="${MARIADB_VERSION:-11.8.10}"
 
-MARIADB_ARCHIVE="mariadb-${MARIADB_VERSION}-linux-systemd-${MARIADB_ARCH}.tar.gz"
+# Supply a 40-character Nixpkgs Git revision
+NIXPKGS_REV="${NIXPKGS_REV:-}"
 
-MARIADB_URL="https://archive.mariadb.org/mariadb-${MARIADB_VERSION}/bintar-linux-systemd-${MARIADB_ARCH}/${MARIADB_ARCHIVE}"
-
-INSTALL_DIR="/usr/local"
-MARIADB_HOME="${INSTALL_DIR}/mariadb"
-MARIADB_EXTRACTED="${INSTALL_DIR}/mariadb-${MARIADB_VERSION}-linux-systemd-${MARIADB_ARCH}"
-
-DATA_DIR="${MARIADB_HOME}/data"
-
-echo "Installing MariaDB ${MARIADB_VERSION}..."
+PROFILE="/nix/var/nix/profiles/mariadb"
 
 # Check root privileges
 if [ "$(id -u)" -ne 0 ]; then
@@ -178,80 +26,248 @@ if [ "$(id -u)" -ne 0 ]; then
     exit 1
 fi
 
-# Download MariaDB
-cd /tmp
-
-echo "Downloading MariaDB..."
-wget -q "$MARIADB_URL" -O "$MARIADB_ARCHIVE"
-
-# Extract archive
-echo "Extracting MariaDB..."
-tar -xzf "$MARIADB_ARCHIVE" -C "$INSTALL_DIR"
-
-# Create symbolic link
-ln -sfn "$MARIADB_EXTRACTED" "$MARIADB_HOME"
-
-# Create MariaDB group
-if ! getent group mysql >/dev/null 2>&1; then
-    groupadd mysql
-fi
-
-# Create MariaDB user
-if ! id mysql >/dev/null 2>&1; then
-    useradd -r -g mysql -s /usr/sbin/nologin mysql
-fi
-
-# Create directories
-mkdir -p "$DATA_DIR"
-mkdir -p "$MARIADB_HOME/mysql-files"
-
-chown -R mysql:mysql "$MARIADB_HOME"
-chmod 750 "$MARIADB_HOME/mysql-files"
-
-# Initialize MariaDB
-echo "Initializing MariaDB..."
-
-"$MARIADB_HOME/scripts/mariadb-install-db" \
-    --user=mysql \
-    --basedir="$MARIADB_HOME" \
-    --datadir="$DATA_DIR"
-
-# Start MariaDB
-echo "Starting MariaDB..."
-
-"$MARIADB_HOME/bin/mariadbd-safe" \
-    --user=mysql \
-    --basedir="$MARIADB_HOME" \
-    --datadir="$DATA_DIR" \
-    &
-
-# Wait for MariaDB
-echo "Waiting for MariaDB to start..."
-
-i=0
-
-while [ "$i" -lt 30 ]; do
-    if "$MARIADB_HOME/bin/mariadb-admin" ping --silent >/dev/null 2>&1; then
-        break
-    fi
-
-    i=$((i + 1))
-    sleep 2
-done
-
-if [ "$i" -eq 30 ]; then
-    echo "ERROR: MariaDB failed to start." >&2
+# Check Nix installation
+if ! command -v nix >/dev/null 2>&1; then
+    echo "ERROR: Nix is not installed." >&2
     exit 1
 fi
 
+# Check revision
+if [ -z "$NIXPKGS_REV" ]; then
+    echo "ERROR: Set NIXPKGS_REV to a pinned Nixpkgs commit." >&2
+    exit 1
+fi
+
+case "$NIXPKGS_REV" in
+    *[!0123456789abcdef]*)
+        echo "ERROR: Invalid Nixpkgs revision." >&2
+        exit 1
+        ;;
+esac
+
+if [ "${#NIXPKGS_REV}" -ne 40 ]; then
+    echo "ERROR: NIXPKGS_REV must contain 40 characters." >&2
+    exit 1
+fi
+
+# Detect architecture
+NIX_SYSTEM=$(nix eval --raw --expr 'builtins.currentSystem')
+
+echo "System: $NIX_SYSTEM"
+echo "Requested MariaDB: $MARIADB_VERSION"
+echo "Nixpkgs revision: $NIXPKGS_REV"
+
+# Pin the Nixpkgs source
+FLAKE_REF="github:NixOS/nixpkgs/${NIXPKGS_REV}"
+
+# Check MariaDB version available in this revision
+echo "Checking MariaDB package version..."
+
+AVAILABLE_VERSION=$(
+    nix eval --raw \
+        "${FLAKE_REF}#legacyPackages.${NIX_SYSTEM}.mariadb.version"
+)
+
+if [ "$AVAILABLE_VERSION" != "$MARIADB_VERSION" ]; then
+    echo "ERROR: Requested MariaDB version is unavailable."
+    echo "Requested: $MARIADB_VERSION"
+    echo "Available: $AVAILABLE_VERSION"
+    exit 1
+fi
+
+# Create dedicated profile directory
+mkdir -p "$(dirname "$PROFILE")"
+
+# Install MariaDB
+echo "Installing MariaDB..."
+
+nix profile install \
+    --profile "$PROFILE" \
+    "${FLAKE_REF}#mariadb"
+
+# Verify installation
+echo ""
+echo "Installed MariaDB version:"
+
+"$PROFILE/bin/mariadbd" --version
+
 echo ""
 echo "MariaDB installation completed."
+echo "Binary directory: $PROFILE/bin"
+echo "MariaDB server: $PROFILE/bin/mariadbd"
+echo "MariaDB client: $PROFILE/bin/mariadb"
+
+-----------------------------------
+
+#!/bin/sh
+set -eu
+
+# MySQL configuration
+MYSQL_VERSION="${MYSQL_VERSION:-8.4.11}"
+
+# Nixpkgs revision containing MySQL 8.4.11
+NIXPKGS_REV="${NIXPKGS_REV:-b2433d29596bc700a008ba0c70aa1659e7595b0c}"
+
+PROFILE="/nix/var/nix/profiles/mysql"
+
+# Check root privileges
+if [ "$(id -u)" -ne 0 ]; then
+    echo "Please run as root." >&2
+    exit 1
+fi
+
+# Check Nix installation
+if ! command -v nix >/dev/null 2>&1; then
+    echo "ERROR: Nix is not installed." >&2
+    exit 1
+fi
+
+# Validate revision
+case "$NIXPKGS_REV" in
+    *[!0123456789abcdef]*)
+        echo "ERROR: Invalid Nixpkgs revision." >&2
+        exit 1
+        ;;
+esac
+
+if [ "${#NIXPKGS_REV}" -ne 40 ]; then
+    echo "ERROR: Nixpkgs revision must contain 40 characters." >&2
+    exit 1
+fi
+
+# Detect system architecture
+NIX_SYSTEM=$(nix eval --raw --expr 'builtins.currentSystem')
+
+echo "System: $NIX_SYSTEM"
+echo "MySQL version: $MYSQL_VERSION"
+echo "Nixpkgs revision: $NIXPKGS_REV"
+
+# Pin Nixpkgs
+FLAKE_REF="github:NixOS/nixpkgs/${NIXPKGS_REV}"
+
+# Check available version
+AVAILABLE_VERSION=$(
+    nix eval --raw \
+        "${FLAKE_REF}#legacyPackages.${NIX_SYSTEM}.mysql84.version"
+)
+
+if [ "$AVAILABLE_VERSION" != "$MYSQL_VERSION" ]; then
+    echo "ERROR: MySQL version mismatch." >&2
+    echo "Requested: $MYSQL_VERSION" >&2
+    echo "Available: $AVAILABLE_VERSION" >&2
+    exit 1
+fi
+
+# Create profile directory
+mkdir -p "$(dirname "$PROFILE")"
+
+# Install MySQL
+echo "Installing Oracle MySQL..."
+
+nix profile install \
+    --profile "$PROFILE" \
+    "${FLAKE_REF}#mysql84"
+
+# Verify installation
 echo ""
-echo "Connect using:"
-echo "$MARIADB_HOME/bin/mariadb -u root"
+echo "Installed MySQL version:"
+
+"$PROFILE/bin/mysqld" --version
 
 echo ""
-echo "MariaDB version:"
-"$MARIADB_HOME/bin/mariadb" --version
+echo "MySQL installation completed."
+echo ""
+echo "Binary directory: $PROFILE/bin"
+echo "Server: $PROFILE/bin/mysqld"
+echo "Client: $PROFILE/bin/mysql"
 
+--------------------------------------------
+
+sh
+#!/bin/sh
+set -eu
+
+# PostgreSQL configuration
+POSTGRES_VERSION="${POSTGRES_VERSION:-18.6}"
+
+# Pinned Nixpkgs revision
+NIXPKGS_REV="${NIXPKGS_REV:-b2433d29596bc700a008ba0c70aa1659e7595b0c}"
+
+PROFILE="/nix/var/nix/profiles/postgresql"
+
+# Check root privileges
+if [ "$(id -u)" -ne 0 ]; then
+    echo "Please run as root." >&2
+    exit 1
+fi
+
+# Check Nix installation
+if ! command -v nix >/dev/null 2>&1; then
+    echo "ERROR: Nix is not installed." >&2
+    exit 1
+fi
+
+# Validate revision
+case "$NIXPKGS_REV" in
+    *[!0123456789abcdef]*)
+        echo "ERROR: Invalid Nixpkgs revision." >&2
+        exit 1
+        ;;
+esac
+
+if [ "${#NIXPKGS_REV}" -ne 40 ]; then
+    echo "ERROR: Nixpkgs revision must contain 40 characters." >&2
+    exit 1
+fi
+
+# Detect system architecture
+NIX_SYSTEM=$(nix eval --raw --expr 'builtins.currentSystem')
+
+echo "System: $NIX_SYSTEM"
+echo "PostgreSQL version: $POSTGRES_VERSION"
+echo "Nixpkgs revision: $NIXPKGS_REV"
+
+# Pin Nixpkgs
+FLAKE_REF="github:NixOS/nixpkgs/${NIXPKGS_REV}"
+
+# Determine PostgreSQL package attribute
+POSTGRES_MAJOR=${POSTGRES_VERSION%%.*}
+POSTGRES_PACKAGE="postgresql_${POSTGRES_MAJOR}"
+
+# Check available version
+AVAILABLE_VERSION=$(
+    nix eval --raw \
+        "${FLAKE_REF}#legacyPackages.${NIX_SYSTEM}.${POSTGRES_PACKAGE}.version"
+)
+
+if [ "$AVAILABLE_VERSION" != "$POSTGRES_VERSION" ]; then
+    echo "ERROR: PostgreSQL version mismatch." >&2
+    echo "Requested: $POSTGRES_VERSION" >&2
+    echo "Available: $AVAILABLE_VERSION" >&2
+    exit 1
+fi
+
+# Create profile directory
+mkdir -p "$(dirname "$PROFILE")"
+
+# Install PostgreSQL
+echo "Installing PostgreSQL..."
+
+nix profile install \
+    --profile "$PROFILE" \
+    "${FLAKE_REF}#${POSTGRES_PACKAGE}"
+
+# Verify installation
+echo ""
+echo "Installed PostgreSQL version:"
+
+"$PROFILE/bin/postgres" --version
+
+echo ""
+echo "PostgreSQL installation completed."
+echo ""
+echo "Binary directory: $PROFILE/bin"
+echo "Server: $PROFILE/bin/postgres"
+echo "Client: $PROFILE/bin/psql"
+echo "Initialisation: $PROFILE/bin/initdb"
 

@@ -34,7 +34,7 @@ fi
 
 # 1. Pre-seed debconf answers BEFORE installing iptables-persistent (v4 AND v6)
 "${ECHO:-/bin/echo}" "iptables-persistent iptables-persistent/autosave_v4 boolean true" | "${DEBCONF_SET_SELECTIONS:-/usr/bin/debconf-set-selections}"
-#"${ECHO:-/bin/echo}" "iptables-persistent iptables-persistent/autosave_v6 boolean true" | "${DEBCONF_SET_SELECTIONS:-/usr/bin/debconf-set-selections}"
+"${ECHO:-/bin/echo}" "iptables-persistent iptables-persistent/autosave_v6 boolean true" | "${DEBCONF_SET_SELECTIONS:-/usr/bin/debconf-set-selections}"
 
 # 2. Safely purge ufw only if currently installed
 if "${DPKG:-/usr/bin/dpkg}" -s ufw >/dev/null 2>&1

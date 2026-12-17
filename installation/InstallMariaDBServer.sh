@@ -427,26 +427,47 @@ log "Initialising MariaDB database"
         die "Database initialisation failed."
 
 # ==================================================
-# Create executable symlinks
+# Install executable symlinks safely
 # ==================================================
 
-log "Installing executable symlinks"
+log "Installing MariaDB executable symlinks"
 
-set +e
-ln -s "$CURRENT/bin/mariadbd" /usr/sbin/mariadbd
-ln -s "$CURRENT/bin/mariadbd" /usr/sbin/mysqld
+create_link() {
+    SOURCE="$1"
+    DEST="$2"
 
-ln -s "$CURRENT/bin/mariadb" /usr/bin/mariadb
-ln -s /usr/bin/mariadb /usr/bin/mysql
+    if [ ! -e "$SOURCE" ]; then
+        die "Symlink source does not exist: $SOURCE"
+    fi
 
-ln -s "$CURRENT/bin/mariadb-admin" /usr/bin/mariadb-admin
-ln -s /usr/bin/mariadb-admin /usr/bin/mysqladmin
+    if [ -e "$DEST" ] || [ -L "$DEST" ]; then
+        rm -f "$DEST" ||
+            die "Cannot remove existing file: $DEST"
+    fi
 
-ln -s "$CURRENT/bin/mariadb-dump" /usr/bin/mariadb-dump
-ln -s /usr/bin/mariadb-dump /usr/bin/mysqldump
+    ln -s "$SOURCE" "$DEST" ||
+        die "Cannot create symlink: $DEST"
 
-ln -s "$CURRENT/bin/mariadb-check" /usr/bin/mariadb-check
-set -e
+    [ -L "$DEST" ] ||
+        die "Symlink verification failed: $DEST"
+}
+
+create_link "$CURRENT/bin/mariadbd" /usr/sbin/mariadbd
+create_link "$CURRENT/bin/mariadbd" /usr/sbin/mysqld
+
+create_link "$CURRENT/bin/mariadb" /usr/bin/mariadb
+create_link /usr/bin/mariadb /usr/bin/mysql
+
+create_link "$CURRENT/bin/mariadb-admin" /usr/bin/mariadb-admin
+create_link /usr/bin/mariadb-admin /usr/bin/mysqladmin
+
+create_link "$CURRENT/bin/mariadb-dump" /usr/bin/mariadb-dump
+create_link /usr/bin/mariadb-dump /usr/bin/mysqldump
+
+create_link "$CURRENT/bin/mariadb-check" /usr/bin/mariadb-check
+
+log "MariaDB executable symlinks installed successfully"
+
 # ==================================================
 # Create systemd service
 # ==================================================

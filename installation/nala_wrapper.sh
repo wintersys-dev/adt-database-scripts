@@ -221,7 +221,7 @@ do
 		fi
 
 		RESTORED_COUNT="$("${FIND:-/usr/bin/find}" "${APT_ARCHIVES}" -maxdepth 1 -name '*.deb' | "${WC:-/usr/bin/wc}" -l | "${TR:-/usr/bin/tr}" -d ' ')"
-		status "Fast-path installing ${RESTORED_COUNT} cached .deb files directly via dpkg..."
+		"${ECHO}" "Fast-path installing ${RESTORED_COUNT} cached .deb files directly via dpkg..."
 
 		if [ -x "${EAT_MY_DATA:-/usr/bin/eatmydata}" ]
 		then

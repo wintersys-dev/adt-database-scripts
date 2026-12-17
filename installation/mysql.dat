@@ -42,3 +42,107 @@ sudo apt-get update
 sudo DEBIAN_FRONTEND=noninteractive apt-get install -y mysql-server
 
 echo "MySQL installation completed!"
+
+
+mysql without apt
+
+#!/bin/sh
+set -eu
+
+# MySQL configuration
+MYSQL_VERSION="8.4.7"
+MYSQL_ARCHIVE="mysql-${MYSQL_VERSION}-linux-glibc2.28-x86_64.tar.xz"
+MYSQL_URL="https://dev.mysql.com/get/Downloads/MySQL-8.4/${MYSQL_ARCHIVE}"
+
+INSTALL_DIR="/usr/local"
+MYSQL_HOME="${INSTALL_DIR}/mysql"
+MYSQL_EXTRACTED="${INSTALL_DIR}/mysql-${MYSQL_VERSION}-linux-glibc2.28-x86_64"
+
+echo "Installing MySQL ${MYSQL_VERSION}..."
+
+# Check root privileges
+if [ "$(id -u)" -ne 0 ]; then
+    echo "Please run as root." >&2
+    exit 1
+fi
+
+# Download MySQL
+cd /tmp
+
+echo "Downloading MySQL..."
+wget -q --show-progress "$MYSQL_URL" -O "$MYSQL_ARCHIVE"
+
+# Extract archive
+echo "Extracting MySQL..."
+tar -xJf "$MYSQL_ARCHIVE" -C "$INSTALL_DIR"
+
+# Create symbolic link
+ln -sfn "$MYSQL_EXTRACTED" "$MYSQL_HOME"
+
+# Create MySQL group
+if ! getent group mysql >/dev/null 2>&1; then
+    groupadd mysql
+fi
+
+# Create MySQL user
+if ! id mysql >/dev/null 2>&1; then
+    useradd -r -g mysql -s /usr/sbin/nologin mysql
+fi
+
+# Create directories
+mkdir -p "$MYSQL_HOME/data"
+mkdir -p "$MYSQL_HOME/mysql-files"
+
+chown -R mysql:mysql "$MYSQL_HOME"
+chmod 750 "$MYSQL_HOME/mysql-files"
+
+# Initialize MySQL
+echo "Initializing MySQL..."
+
+"$MYSQL_HOME/bin/mysqld" \
+    --initialize \
+    --user=mysql \
+    --basedir="$MYSQL_HOME" \
+    --datadir="$MYSQL_HOME/data" \
+    2> /tmp/mysql-initialization.log
+
+# Start MySQL
+echo "Starting MySQL..."
+
+"$MYSQL_HOME/bin/mysqld_safe" \
+    --user=mysql \
+    --basedir="$MYSQL_HOME" \
+    --datadir="$MYSQL_HOME/data" \
+    &
+
+# Wait for MySQL
+echo "Waiting for MySQL to start..."
+
+i=0
+
+while [ "$i" -lt 30 ]; do
+    if "$MYSQL_HOME/bin/mysqladmin" ping --silent >/dev/null 2>&1; then
+        break
+    fi
+
+    i=$((i + 1))
+    sleep 2
+done
+
+if [ "$i" -eq 30 ]; then
+    echo "ERROR: MySQL failed to start." >&2
+    exit 1
+fi
+
+# Display temporary password
+echo ""
+echo "MySQL installation completed."
+echo ""
+echo "Temporary root password:"
+
+grep 'temporary password' /tmp/mysql-initialization.log || true
+
+echo ""
+echo "Connect using:"
+echo "$MYSQL_HOME/bin/mysql -u root -p"
+

@@ -75,12 +75,12 @@ fi
 
 MARIADB_STORE_DIR="$(dirname "$(dirname "$(readlink -f /usr/local/bin/mariadb-install-db)")")"
 
-/usr/local/bin/mariadb-install-db \
-        --basedir="${MARIADB_STORE_DIR}" \
-        --defaults-file=/etc/my.cnf \
-        --user=mysql \
-        --datadir=/var/lib/mysql \
-        --auth-root-authentication-method=normal
+"${INSTALL_DB_BIN}" \
+	--basedir="${MARIADB_STORE_DIR}" \
+	--defaults-file=/etc/my.cnf \
+	--user=mysql \
+	--datadir="${DATA_DIR}" \
+	--auth-root-authentication-method=socket
 
 
 # 4. Initialize system database tables if not already initialized

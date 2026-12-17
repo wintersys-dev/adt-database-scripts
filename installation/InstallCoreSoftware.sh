@@ -39,12 +39,12 @@ fi
 
 check_build_style_script="${HOME}/utilities/config/CheckBuildStyle.sh"
 
-upgrade_log="${HOME}/runtime/logs/upgrade_out-$(${DATE} | ${SED} 's/ //g')"
-"${ECHO}" "INSTALLING BASE SOFTWARE, status of the upgrade process is located at ${upgrade_log}" 
+install_log="${HOME}/runtime/logs/core_install-$(${DATE} | ${SED} 's/ //g')"
+"${ECHO}" "INSTALLING BASE SOFTWARE, status of the upgrade process is located at ${install_log}" 
 "${ECHO}" "THIS WILL TAKE A FEW MINUTES, PLEASE WAIT"
 "${YES}" | "${DPKG}" --configure -a
 DEBIAN_FRONTEND=noninteractive "${APT_GET}" update -y -qq
-DEBIAN_FRONTEND=noninteractive "${APT_GET}" install -y -qq nala eatmydata apt-utils >>${upgrade_log} 2>&1
+DEBIAN_FRONTEND=noninteractive "${APT_GET}" install -y -qq nala eatmydata apt-utils >>${install_log} 2>&1
 
 
 if [ "$("${check_build_style_script}" 'FIREWALL:ufw')" = "1" ]
@@ -55,9 +55,9 @@ then
         ${HOME}/installation/InstallIPTables.sh
 fi
 
-DEBIAN_FRONTEND=noninteractive "${EAT_MY_DATA}" "${NALA}" install -y --no-install-recommends curl jq psmisc s3cmd rclone python3 python3-venv python3-pip >>"${upgrade_log}" 2>&1
-"${HOME}/installation/InstallS5CMD.sh" >>"${upgrade_log}" 2>&1
-"${HOME}/services/datastore/InitialiseDatastoreSettings.sh" >>"${upgrade_log}" 2>&1
-"${HOME}/installation/InstallBaseSoftwarePackages.sh" >>"${upgrade_log}" 2>&1 &
-"${HOME}/installation/InstallOptionalSoftware.sh" >>"${upgrade_log}" 2>&1 &
+DEBIAN_FRONTEND=noninteractive "${EAT_MY_DATA}" "${NALA}" install -y --no-install-recommends curl jq psmisc s3cmd rclone python3 python3-venv python3-pip >>"${install_log}" 2>&1
+"${HOME}/installation/InstallS5CMD.sh" >>"${install_log}" 2>&1
+"${HOME}/services/datastore/InitialiseDatastoreSettings.sh" >>"${install_log}" 2>&1
+"${HOME}/installation/InstallBaseSoftwarePackages.sh" >>"${install_log}" 2>&1 &
+"${HOME}/installation/InstallOptionalSoftware.sh" >>"${install_log}" 2>&1 &
 

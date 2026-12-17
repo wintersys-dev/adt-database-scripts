@@ -54,7 +54,7 @@ extract_config_value_script="${HOME}/utilities/config/ExtractConfigValue.sh"
 DB_PORT="$("${extract_config_value_script}" 'DBPORT')"
 
 # 3. Create base /etc/my.cnf (Nix MariaDB reads /etc/my.cnf by default)
-cat << EOF > 4
+cat << EOF > /etc/my.cnf
 [client]
 port            = ${DB_PORT}
 socket          = /run/mysqld/mysqld.sock

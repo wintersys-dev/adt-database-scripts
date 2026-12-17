@@ -31,7 +31,7 @@ then
         exit 0
 fi
 
-install_log="${HOME}/runtime/logs/base_install-$(${DATE} | ${SED} 's/ //g')"
+install_log="${HOME}/logs/base_install-$(${DATE} | ${SED} 's/ //g')"
 
 if [ -f ${HOME}/installation/software_packages.dat ]
 then

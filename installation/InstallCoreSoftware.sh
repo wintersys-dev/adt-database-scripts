@@ -34,7 +34,7 @@ fi
 
 if [ ! -d ${HOME}/logs/installation/ ]
 then
-        "${MKDIR}" ${HOME}/logs/installation/
+        "${MKDIR}" -p ${HOME}/logs/installation/
 fi
 
 check_build_style_script="${HOME}/utilities/config/CheckBuildStyle.sh"

@@ -206,7 +206,10 @@ then
 	exit 1
 fi
 
-if [ "${firewall_dir}" = "iptables" ]
+if [ "${firewall}" = "ufw" ]
+then
+	${HOME}/installation/InstallUFW.sh
+elif [ "${firewall}" = "iptables" ]
 then
 	${HOME}/installation/InstallIPTables.sh
 fi

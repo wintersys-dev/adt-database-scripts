@@ -1,5 +1,5 @@
 #!/bin/sh
-set -eu
+set -e
 
 if ! command -v nix >/dev/null 2>&1; then
     echo "Installing Nix..."

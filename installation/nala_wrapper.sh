@@ -212,7 +212,17 @@ do
 	"${ECHO:-/bin/echo}" "Executing nala (attempt ${RETRY}/${MAX_RETRIES})..."
 	if [ "${IS_INSTALL}" -eq 1 ] && [ "${BUNDLE_RESTORED}" -eq 1 ]
 	then
-		"${ECHO:-/bin/echo}" "Fast-path installing ${RESTORED_COUNT} cached .deb files directly via dpkg..."
+		# Never let cached ufw*.deb overwrite netfilter-persistent/iptables-persistent
+		if "${DPKG:-/usr/bin/dpkg}" -s netfilter-persistent >/dev/null 2>&1 || \
+		   "${DPKG:-/usr/bin/dpkg}" -s iptables-persistent >/dev/null 2>&1 || \
+		   case " $* " in *" netfilter-persistent "*|*" iptables-persistent "*) true ;; *) false ;; esac
+		then
+			"${RM:-/bin/rm}" -f "${APT_ARCHIVES}"/ufw_*.deb
+		fi
+
+		RESTORED_COUNT="$("${FIND:-/usr/bin/find}" "${APT_ARCHIVES}" -maxdepth 1 -name '*.deb' | "${WC:-/usr/bin/wc}" -l | "${TR:-/usr/bin/tr}" -d ' ')"
+		status "Fast-path installing ${RESTORED_COUNT} cached .deb files directly via dpkg..."
+
 		if [ -x "${EAT_MY_DATA:-/usr/bin/eatmydata}" ]
 		then
 			DEBIAN_FRONTEND=noninteractive "${EAT_MY_DATA:-/usr/bin/eatmydata}" "${DPKG:-/usr/bin/dpkg}" -i --force-confdef --force-confold "${APT_ARCHIVES}/"*.deb </dev/null || STATUS=$?

@@ -1,0 +1,81 @@
+#!/bin/sh
+#: Name:        InstallMariaDBTarball.sh
+#: Purpose:     Installs MariaDB from the official binary tarball (with S3 software-cache read-through) and configures systemd.
+#: Author:      Peter Winter
+#: Date:        17/12/2026
+#: Version:     1.0
+###################################################################################
+set -e
+
+HOME="$("${CAT:-/bin/cat}" /home/homedir.dat)"
+[ -r "${HOME}/utilities/config/Environment.sh" ] && . "${HOME}/utilities/config/Environment.sh"
+
+VERSION="11.4.5"
+ARCH="x86_64"
+ARCHIVE="mariadb-${VERSION}-linux-systemd-${ARCH}.tar.gz"
+URL="https://archive.mariadb.org/mariadb-${VERSION}/bintar-linux-systemd-${ARCH}/${ARCHIVE}"
+
+INSTALL_DIR="/usr/local/mysql"
+DATA_DIR="/var/lib/mysql"
+RUN_DIR="/run/mysqld"
+TMP_DIR="${HOME}/runtime/tmp/mariadb-tar-$$"
+DRIVER_DIR="${HOME}/installation/cache_drivers/s3"
+
+cleanup()
+{
+	"${RM:-/bin/rm}" -rf "${TMP_DIR}"
+}
+trap cleanup EXIT HUP INT TERM
+
+"${MKDIR:-/bin/mkdir}" -p "${TMP_DIR}"
+
+# 1. Install minimal runtime shared libraries required by official MariaDB binary tarballs
+DEBIAN_FRONTEND=noninteractive "${APT_GET:-/usr/bin/apt-get}" install -y -qq --no-install-recommends \
+	libncurses6 libnuma1 libssl3 libaio1t64 </dev/null >/dev/null 2>&1 || true
+
+# 2. Fetch archive from S3 software-cache first; download via wget and cache on miss
+if [ -x "${DRIVER_DIR}/GetCacheBundle.sh" ] && "${DRIVER_DIR}/GetCacheBundle.sh" "${ARCHIVE}" "${TMP_DIR}" && [ -f "${TMP_DIR}/${ARCHIVE}" ]
+then
+	"${ECHO:-/bin/echo}" "S3 cache HIT for ${ARCHIVE}."
+else
+	"${ECHO:-/bin/echo}" "Downloading ${ARCHIVE} from archive.mariadb.org..."
+	"${WGET:-/usr/bin/wget}" -qO "${TMP_DIR}/${ARCHIVE}" "${URL}"
+	if [ -x "${DRIVER_DIR}/PutCacheBundle.sh" ]
+	then
+		"${DRIVER_DIR}/PutCacheBundle.sh" "${TMP_DIR}/${ARCHIVE}" || true
+	fi
+fi
+
+# 3. Unpack into /usr/local/mysql and symlink binaries into /usr/local/bin
+"${RM:-/bin/rm}" -rf "${INSTALL_DIR}"
+"${MKDIR:-/bin/mkdir}" -p "${INSTALL_DIR}"
+"${TAR:-/bin/tar}" -xzf "${TMP_DIR}/${ARCHIVE}" -C "${INSTALL_DIR}" --strip-components=1
+
+for bin_file in "${INSTALL_DIR}/bin/"*
+do
+	[ -x "${bin_file}" ] && "${LN:-/bin/ln}" -sf "${bin_file}" "/usr/local/bin/$("${BASENAME:-/usr/bin/basename}" "${bin_file}")"
+done
+
+# 4. Create mysql system user and directories
+getent group mysql >/dev/null 2>&1 || groupadd -r mysql
+id -u mysql >/dev/null 2>&1 || useradd -r -g mysql -s /usr/sbin/nologin -d "${DATA_DIR}" mysql
+
+"${MKDIR:-/bin/mkdir}" -p "${DATA_DIR}" /etc/mysql/conf.d "${RUN_DIR}" /var/log/mysql
+"${CHOWN:-/bin/chown}" -R mysql:mysql "${DATA_DIR}" "${RUN_DIR}" /var/log/mysql
+"${CHMOD:-/bin/chmod}" 750 "${DATA_DIR}"
+
+# 5. Initialize database if empty
+if [ ! -d "${DATA_DIR}/mysql" ]
+then
+	"${INSTALL_DIR}/scripts/mariadb-install-db" \
+		--basedir="${INSTALL_DIR}" \
+		--defaults-file=/etc/my.cnf \
+		--user=mysql \
+		--datadir="${DATA_DIR}" \
+		--auth-root-authentication-method=normal
+fi
+
+# 6. Install systemd service bundled inside the official tarball (support-files/mariadb.service)
+"${CP:-/bin/cp}" -f "${INSTALL_DIR}/support-files/systemd/mariadb.service" /etc/systemd/system/mariadb.service
+/bin/systemctl daemon-reload
+/bin/systemctl enable --now mariadb

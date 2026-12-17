@@ -7,10 +7,10 @@
 
 #snapd
 ca-certificates
-clamav
-clamav-daemon
-clamav-freshclam
-clamdscan
+#clamav
+#clamav-daemon
+#clamav-freshclam
+#clamdscan
 cron
 fail2ban
 golang-go

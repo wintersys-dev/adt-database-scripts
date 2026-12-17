@@ -206,6 +206,11 @@ then
 	exit 1
 fi
 
+if [ "${firewall_dir}" = "iptables" ]
+then
+	${HOME}/installation/InstallIPTables.sh
+fi
+
 updated="0"
 failed="0"
 

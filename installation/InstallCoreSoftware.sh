@@ -58,9 +58,6 @@ fi
 DEBIAN_FRONTEND=noninteractive "${EAT_MY_DATA}" "${NALA}" install -y --no-install-recommends curl jq psmisc s3cmd rclone python3 python3-venv python3-pip >>"${upgrade_log}" 2>&1
 "${HOME}/installation/InstallS5CMD.sh" >>"${upgrade_log}" 2>&1
 "${HOME}/services/datastore/InitialiseDatastoreSettings.sh" >>"${upgrade_log}" 2>&1
-
 "${HOME}/installation/InstallBaseSoftwarePackages.sh" >>"${upgrade_log}" 2>&1 &
-BASE_PID=$!
-"${HOME}/installation/InstallOptionalSoftware.sh" >>"${upgrade_log}" 2>&1
-wait "${BASE_PID}"
+"${HOME}/installation/InstallOptionalSoftware.sh" >>"${upgrade_log}" 2>&1 &
 

@@ -109,20 +109,6 @@ if [ "${1:-}" = "install" ]
 then
 	"${ECHO:-/bin/echo}" "Preparing to install packages (driver: ${CACHE_DRIVER}): $*"
 
-	for arg in "$@"
-	do
-		case "${arg}" in
-			ufw|ufw=*)
-				if "${DPKG:-/usr/bin/dpkg}" -s netfilter-persistent >/dev/null 2>&1 || "${DPKG:-/usr/bin/dpkg}" -s iptables-persistent >/dev/null 2>&1
-				then
-					"${ECHO:-/bin/echo}" "Removing conflicting netfilter-persistent packages before installing ufw..."
-					DEBIAN_FRONTEND=noninteractive "${APT_GET:-/usr/bin/apt-get}" purge -y netfilter-persistent iptables-persistent >/dev/null 2>&1 || true
-				fi
-				break
-				;;
-		esac
-	done
-
 	if [ "${CACHE_DRIVER}" != "none" ] && [ -x "${DRIVER_DIR}/InitCache.sh" ] && [ -x "${DRIVER_DIR}/GetCacheBundle.sh" ]
 	then
 		IS_INSTALL=1

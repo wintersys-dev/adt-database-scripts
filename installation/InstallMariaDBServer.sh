@@ -13,7 +13,7 @@ then
 
 fi
 
-${HOME}/install/InstallNix.sh
+${HOME}/installation/InstallNix.sh
 
 
 nix --extra-experimental-features "nix-command flakes" profile install nixpkgs#mariadb

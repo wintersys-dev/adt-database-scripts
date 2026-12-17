@@ -146,3 +146,112 @@ echo ""
 echo "Connect using:"
 echo "$MYSQL_HOME/bin/mysql -u root -p"
 
+
+
+
+mariadb
+
+
+
+#!/bin/sh
+set -eu
+
+# MariaDB configuration
+MARIADB_VERSION="11.8.10"
+MARIADB_ARCH="x86_64"
+
+MARIADB_ARCHIVE="mariadb-${MARIADB_VERSION}-linux-systemd-${MARIADB_ARCH}.tar.gz"
+
+MARIADB_URL="https://archive.mariadb.org/mariadb-${MARIADB_VERSION}/bintar-linux-systemd-${MARIADB_ARCH}/${MARIADB_ARCHIVE}"
+
+INSTALL_DIR="/usr/local"
+MARIADB_HOME="${INSTALL_DIR}/mariadb"
+MARIADB_EXTRACTED="${INSTALL_DIR}/mariadb-${MARIADB_VERSION}-linux-systemd-${MARIADB_ARCH}"
+
+DATA_DIR="${MARIADB_HOME}/data"
+
+echo "Installing MariaDB ${MARIADB_VERSION}..."
+
+# Check root privileges
+if [ "$(id -u)" -ne 0 ]; then
+    echo "Please run as root." >&2
+    exit 1
+fi
+
+# Download MariaDB
+cd /tmp
+
+echo "Downloading MariaDB..."
+wget -q "$MARIADB_URL" -O "$MARIADB_ARCHIVE"
+
+# Extract archive
+echo "Extracting MariaDB..."
+tar -xzf "$MARIADB_ARCHIVE" -C "$INSTALL_DIR"
+
+# Create symbolic link
+ln -sfn "$MARIADB_EXTRACTED" "$MARIADB_HOME"
+
+# Create MariaDB group
+if ! getent group mysql >/dev/null 2>&1; then
+    groupadd mysql
+fi
+
+# Create MariaDB user
+if ! id mysql >/dev/null 2>&1; then
+    useradd -r -g mysql -s /usr/sbin/nologin mysql
+fi
+
+# Create directories
+mkdir -p "$DATA_DIR"
+mkdir -p "$MARIADB_HOME/mysql-files"
+
+chown -R mysql:mysql "$MARIADB_HOME"
+chmod 750 "$MARIADB_HOME/mysql-files"
+
+# Initialize MariaDB
+echo "Initializing MariaDB..."
+
+"$MARIADB_HOME/scripts/mariadb-install-db" \
+    --user=mysql \
+    --basedir="$MARIADB_HOME" \
+    --datadir="$DATA_DIR"
+
+# Start MariaDB
+echo "Starting MariaDB..."
+
+"$MARIADB_HOME/bin/mariadbd-safe" \
+    --user=mysql \
+    --basedir="$MARIADB_HOME" \
+    --datadir="$DATA_DIR" \
+    &
+
+# Wait for MariaDB
+echo "Waiting for MariaDB to start..."
+
+i=0
+
+while [ "$i" -lt 30 ]; do
+    if "$MARIADB_HOME/bin/mariadb-admin" ping --silent >/dev/null 2>&1; then
+        break
+    fi
+
+    i=$((i + 1))
+    sleep 2
+done
+
+if [ "$i" -eq 30 ]; then
+    echo "ERROR: MariaDB failed to start." >&2
+    exit 1
+fi
+
+echo ""
+echo "MariaDB installation completed."
+echo ""
+echo "Connect using:"
+echo "$MARIADB_HOME/bin/mariadb -u root"
+
+echo ""
+echo "MariaDB version:"
+"$MARIADB_HOME/bin/mariadb" --version
+
+

@@ -15,6 +15,16 @@ fi
 
 ${HOME}/installation/InstallNix.sh
 
+if command -v nix-env >/dev/null 2>&1 || \
+   [ -x /root/.nix-profile/bin/nix-env ] || \
+   [ -x /nix/var/nix/profiles/default/bin/nix-env ]
+then
+	echo "Nix is installed and available."
+else
+	echo "Nix is NOT installed."
+fi
+
+
 
 nix --extra-experimental-features "nix-command flakes" profile install nixpkgs#mariadb
 

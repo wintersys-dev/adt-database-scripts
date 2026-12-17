@@ -51,17 +51,20 @@ install_application_db_script="${HOME}/application/InstallApplicationDB.sh"
 
 if [ "$("${check_config_value_script}" DATABASEINSTALLATIONTYPE:DBaaS)" = "0" ] && [ "$("${check_config_value_script}" DATABASEINSTALLATIONTYPE:Maria)" = "1" ]
 then
-        "${install_maria_db_server_script}" 
+        install_log="${HOME}/installation/logs/mariadb_install-$(${DATE} | ${SED} 's/ //g')"
+        "${install_maria_db_server_script}" >>${install_log} 2>&1
 fi
 
 if [ "$("${check_config_value_script}" DATABASEINSTALLATIONTYPE:DBaaS)" = "0" ] && [ "$("${check_config_value_script}" DATABASEINSTALLATIONTYPE:MySQL)" = "1" ]
 then
-        "${install_my_sql_server_script}" 
+        install_log="${HOME}/installation/logs/mysql_install-$(${DATE} | ${SED} 's/ //g')"
+        "${install_my_sql_server_script}" >>${install_log} 2>&1
 fi
 
 if [ "$("${check_config_value_script}" DATABASEINSTALLATIONTYPE:DBaaS)" = "0" ] && [ "$("${check_config_value_script}" DATABASEINSTALLATIONTYPE:Postgres)" = "1" ]
 then
-        "${install_postgres_script}" 
+        install_log="${HOME}/installation/logs/postgres_install-$(${DATE} | ${SED} 's/ //g')"
+        "${install_postgres_script}" >>${install_log} 2>&1 
 fi
 
 "${initialise_database_script}"

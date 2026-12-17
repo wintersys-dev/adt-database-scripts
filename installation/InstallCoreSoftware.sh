@@ -32,9 +32,9 @@ then
         exit 0
 fi
 
-if [ ! -d ${HOME}/runtime/logs ]
+if [ ! -d ${HOME}/logs ]
 then
-        "${MKDIR}" -p ${HOME}/runtime/logs
+        "${MKDIR}" ${HOME}/logs
 fi
 
 check_build_style_script="${HOME}/utilities/config/CheckBuildStyle.sh"

@@ -207,25 +207,25 @@ fi
 
 if ( [ "${MULTI_REGION}" = "0" ] || ( [ "${MULTI_REGION}" = "1" ] && [ "${PRIMARY_REGION}" = "1" ] ) ) &&  [ "${DB_INSTALL_MODE}" != "2" ]
 then
-	"${ECHO}" "${0} Initialising Database"
-	"${initialise_database_script}"
-
+	#"${ECHO}" "${0} Initialising Database"
+	#"${initialise_database_script}"
+:
 	#...and install the application
-	if [ "${BUILD_ARCHIVE_CHOICE}" != "virgin" ]
-	then
-		"${ECHO}" "${0} Installing bespoke application"
-		count="0"
-		while [ "$("${verify_application_db_installation_script}")" = "0" ] && [ "${count}" -lt "5" ]
-		do
-			"${install_application_db_script}"
-			count="$((count + 1))"
-		done
-		if [ "${count}" = "5" ]
-		then
-			"${send_email_script}" "APPLICATION INSTALLATION FAILED" "I have not been able to successfully install your application database" "ERROR"
-			exit
-		fi
-	fi
+#	if [ "${BUILD_ARCHIVE_CHOICE}" != "virgin" ]
+#	then
+#		"${ECHO}" "${0} Installing bespoke application"
+#		count="0"
+#		while [ "$("${verify_application_db_installation_script}")" = "0" ] && [ "${count}" -lt "5" ]
+#		do
+#			"${install_application_db_script}"
+#			count="$((count + 1))"
+#		done
+#		if [ "${count}" = "5" ]
+#		then
+#			"${send_email_script}" "APPLICATION INSTALLATION FAILED" "I have not been able to successfully install your application database" "ERROR"
+#			exit
+#		fi
+#	fi
 elif [ "${MULTI_REGION}" = "1" ] && [ "${PRIMARY_REGION}" = "0" ]
 then
 	"${adjust_credentials_for_region_script}"

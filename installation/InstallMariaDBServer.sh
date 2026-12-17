@@ -17,6 +17,16 @@ fi
 # Install MariaDB using your Nix wrapper (caches /nix/store in S3 and symlinks binaries to /usr/local/bin)
 "${HOME}/installation/nix_wrapper.sh" --machine-type database install mariadb
 
+
+#mariadb client
+
+# Using your nix_wrapper.sh
+#"${HOME}/installation/nix_wrapper.sh" --machine-type webserver install mariadb-client
+
+# Or directly via nix profile
+#nix --extra-experimental-features "nix-command flakes" profile add nixpkgs#mariadb-client
+
+
 MARIADB_BIN="/usr/local/bin/mariadbd"
 INSTALL_DB_BIN="/usr/local/bin/mariadb-install-db"
 DATA_DIR="/var/lib/mysql"

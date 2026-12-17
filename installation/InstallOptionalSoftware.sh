@@ -36,4 +36,6 @@ then
 	fi
 fi
 
-${HOME}/installation/InstallDatabase.sh
+install_log="${HOME}/runtime/logs/optional_install-$(${DATE} | ${SED} 's/ //g')"
+
+${HOME}/installation/InstallDatabase.sh >>${install_log} 2>&1

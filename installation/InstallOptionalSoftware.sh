@@ -36,6 +36,11 @@ then
 	fi
 fi
 
-install_log="${HOME}/logs/optional_install-$(${DATE} | ${SED} 's/ //g')"
+if [ ! -d ${HOME}/installation/logs ]
+then
+        "${MKDIR}" ${HOME}/installation/logs
+fi
+
+install_log="${HOME}/installation/logs/optional_install-$(${DATE} | ${SED} 's/ //g')"
 
 ${HOME}/installation/InstallDatabase.sh >>${install_log} 2>&1

@@ -31,7 +31,12 @@ then
         exit 0
 fi
 
-install_log="${HOME}/logs/base_install-$(${DATE} | ${SED} 's/ //g')"
+if [ ! -d ${HOME}/installation/logs ]
+then
+        "${MKDIR}" ${HOME}/installation/logs
+fi
+
+install_log="${HOME}/installation/logs/base_install-$(${DATE} | ${SED} 's/ //g')"
 
 if [ -f ${HOME}/installation/software_packages.dat ]
 then

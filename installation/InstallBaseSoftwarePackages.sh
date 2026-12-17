@@ -56,3 +56,10 @@ if [ -n "${all_packages}" ]
 then
         "${HOME}/installation/nala_wrapper.sh" --machine-type database --cache-driver s3 install ${all_packages} -y --no-install-recommends
 fi
+
+if [ "$("${check_build_style_script}" 'FIREWALL:iptables')" = "1" ]
+then
+  ${HOME}/installation/InstallIPTables.sh
+fi
+
+

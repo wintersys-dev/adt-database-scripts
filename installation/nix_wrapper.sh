@@ -120,7 +120,7 @@ then
 		elif [ -r "${HOME}/runtime/MACHINE_TYPE" ]
 		then
 			MACHINE_TYPE="$("${CAT:-/bin/cat}" "${HOME}/runtime/MACHINE_TYPE")"
-		elif [ ! -f /home/homedir.dat ] && [ -f /home/buildhome.dat ]
+		elif [ ! -f /home/homedir.dat ]
 		then
 			MACHINE_TYPE="database"
 		else

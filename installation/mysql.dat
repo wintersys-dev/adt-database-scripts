@@ -271,3 +271,117 @@ echo "Server: $PROFILE/bin/postgres"
 echo "Client: $PROFILE/bin/psql"
 echo "Initialisation: $PROFILE/bin/initdb"
 
+----------------------------------------
+
+
+sh
+#!/bin/sh
+set -eu
+
+# PHP configuration
+PHP_VERSION="${PHP_VERSION:-8.4}"
+PHP_ATTRIBUTE="php${PHP_VERSION%.*}"
+
+# Pin a tested Nixpkgs commit
+NIXPKGS_REV="${NIXPKGS_REV:-}"
+
+PROFILE="/nix/var/nix/profiles/php-${PHP_VERSION}"
+
+# Check root privileges
+if [ "$(id -u)" -ne 0 ]; then
+    echo "Please run as root." >&2
+    exit 1
+fi
+
+# Check Nix
+if ! command -v nix >/dev/null 2>&1; then
+    echo "ERROR: Nix is not installed." >&2
+    exit 1
+fi
+
+# Validate version
+case "$PHP_VERSION" in
+    8.2|8.3|8.4|8.5) ;;
+    *)
+        echo "Unsupported PHP version: $PHP_VERSION" >&2
+        exit 1
+        ;;
+esac
+
+# Validate Nixpkgs revision
+case "$NIXPKGS_REV" in
+    *[!0123456789abcdef]*)
+        echo "ERROR: Invalid Nixpkgs revision." >&2
+        exit 1
+        ;;
+esac
+
+if [ "${#NIXPKGS_REV}" -ne 40 ]; then
+    echo "ERROR: NIXPKGS_REV must contain 40 characters." >&2
+    exit 1
+fi
+
+# Detect architecture
+NIX_SYSTEM=$(nix eval --raw --expr 'builtins.currentSystem')
+
+echo "Installing PHP ${PHP_VERSION}"
+echo "Nixpkgs revision: ${NIXPKGS_REV}"
+echo "System: ${NIX_SYSTEM}"
+
+# Create a pinned Nix expression
+EXPR="/tmp/php-${PHP_VERSION}-install.nix"
+
+cat > "$EXPR" <<EOF
+let
+  pkgs = import
+    (builtins.fetchTarball
+      "https://github.com/NixOS/nixpkgs/archive/${NIXPKGS_REV}.tar.gz")
+    {};
+
+  php = pkgs.${PHP_ATTRIBUTE};
+in
+php.withExtensions ({ enabled, all }:
+  enabled ++ (with all; [
+    redis
+    imagick
+    xdebug
+    mysqli
+    pdo_mysql
+    pdo_pgsql
+    pgsql
+    opcache
+    intl
+    gd
+    zip
+    curl
+    mbstring
+  ])
+)
+EOF
+
+# Install PHP and extensions
+mkdir -p "$(dirname "$PROFILE")"
+
+echo "Building PHP environment..."
+
+nix profile install \
+    --profile "$PROFILE" \
+    --file "$EXPR"
+
+# Verify installation
+echo ""
+echo "Installed PHP version:"
+
+"$PROFILE/bin/php" --version
+
+echo ""
+echo "Installed PHP extensions:"
+
+"$PROFILE/bin/php" -m
+
+echo ""
+echo "PHP installation completed."
+echo "PHP binary: $PROFILE/bin/php"
+echo "PHP configuration: $PROFILE/bin/php-config"
+echo "PHP FPM: $PROFILE/bin/php-fpm"
+

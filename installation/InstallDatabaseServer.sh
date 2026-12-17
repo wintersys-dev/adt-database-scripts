@@ -21,57 +21,42 @@
 # You should have received a copy of the GNU General Public License
 # along with The Agile Deployment Toolkit.  If not, see <http://gnu.org>.
 ############################################################################
-set -e
+#set -e
 if [ -r /home/homedir.dat ]
 then
-	HOME="$(cat /home/homedir.dat)"
-	[ -r "${HOME}/utilities/config/Environment.sh" ] && . "${HOME}/utilities/config/Environment.sh"
+        HOME="$(cat /home/homedir.dat)"
+        [ -r "${HOME}/utilities/config/Environment.sh" ] && . "${HOME}/utilities/config/Environment.sh"
 
-	if [ "${1}" = "-h" ] || [ "${1}" = "--help" ]
-	then
-		"${GREP:-grep}" '^#:' "$0" | "${CUT:-cut}" -c 4-
-		exit 0
-	fi
+        if [ "${1}" = "-h" ] || [ "${1}" = "--help" ]
+        then
+                "${GREP:-grep}" '^#:' "$0" | "${CUT:-cut}" -c 4-
+                exit 0
+        fi
 
 fi
 
-extract_config_value_script="${HOME}/utilities/config/ExtractConfigValue.sh"
 check_config_value_script="${HOME}/utilities/config/CheckConfigValue.sh"
 install_maria_db_server_script="${HOME}/installation/InstallMariaDBServer.sh"
 install_my_sql_server_script="${HOME}/installation/InstallMySQLServer.sh"
 install_postgres_script="${HOME}/installation/InstallPostgres.sh"
+initialise_database_script="${HOME}/services/database/InitialiseDatabase.sh"
 
-if [ "${1}" != "" ]
-then
-	buildos="${1}"
-fi
-
-if [ "${buildos}" = "" ]
-then
-	BUILDOS="$("${extract_config_value_script}" 'BUILDOS')"
-else
-	BUILDOS="${buildos}"
-fi
 
 if [ "$("${check_config_value_script}" DATABASEINSTALLATIONTYPE:DBaaS)" = "0" ] && [ "$("${check_config_value_script}" DATABASEINSTALLATIONTYPE:Maria)" = "1" ]
 then
-	"${install_maria_db_server_script}" ${BUILDOS}
-	"${TOUCH}" ${HOME}/runtime/DATABASE_SERVER_INSTALLED
+        "${install_maria_db_server_script}" ${BUILDOS}
 fi
 
 if [ "$("${check_config_value_script}" DATABASEINSTALLATIONTYPE:DBaaS)" = "0" ] && [ "$("${check_config_value_script}" DATABASEINSTALLATIONTYPE:MySQL)" = "1" ]
 then
-	"${install_my_sql_server_script}" ${BUILDOS}
-	"${TOUCH}" ${HOME}/runtime/DATABASE_SERVER_INSTALLED
+        "${install_my_sql_server_script}" ${BUILDOS}
 fi
 
 if [ "$("${check_config_value_script}" DATABASEINSTALLATIONTYPE:DBaaS)" = "0" ] && [ "$("${check_config_value_script}" DATABASEINSTALLATIONTYPE:Postgres)" = "1" ]
 then
-	"${install_postgres_script}" ${BUILDOS}
-	"${TOUCH}" ${HOME}/runtime/DATABASE_SERVER_INSTALLED
+        "${install_postgres_script}" ${BUILDOS}
 fi
 
-if [ "$("${check_config_value_script}" DATABASEINSTALLATIONTYPE:DBaaS)" = "1" ]
-then
-	"${TOUCH}" ${HOME}/runtime/DATABASE_SERVER_INSTALLED
-fi
+"${initialise_database_script}"
+
+"${TOUCH}" ${HOME}/runtime/DATABASE_SERVER_INSTALLED

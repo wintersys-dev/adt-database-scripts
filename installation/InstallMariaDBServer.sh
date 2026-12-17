@@ -50,19 +50,20 @@ mkdir -p "${DATA_DIR}" "${CONF_DIR}/conf.d" "${RUN_DIR}" /var/log/mysql
 chown -R mysql:mysql "${DATA_DIR}" "${RUN_DIR}" /var/log/mysql
 chmod 750 "${DATA_DIR}"
 
+extract_config_value_script="${HOME}/utilities/config/ExtractConfigValue.sh"
+DB_PORT="$("${extract_config_value_script}" 'DBPORT')"
+
 # 3. Create base /etc/my.cnf (Nix MariaDB reads /etc/my.cnf by default)
-if [ ! -f /etc/my.cnf ]
-then
-        cat << 'EOF' > /etc/my.cnf
+cat << EOF > 4
 [client]
-port            = 2035
+port            = ${DB_PORT}
 socket          = /run/mysqld/mysqld.sock
 
 [mysqld]
 user            = mysql
 pid-file        = /run/mysqld/mysqld.pid
 socket          = /run/mysqld/mysqld.sock
-port            = 2035
+port            = ${DB_PORT}
 datadir         = /var/lib/mysql
 tmpdir          = /tmp
 log-error       = /var/log/mysql/error.log
@@ -70,17 +71,16 @@ bind-address    = 0.0.0.0
 
 !includedir /etc/mysql/conf.d/
 EOF
-fi
 
 
 MARIADB_STORE_DIR="$(dirname "$(dirname "$(readlink -f /usr/local/bin/mariadb-install-db)")")"
 
 "${INSTALL_DB_BIN}" \
-	--basedir="${MARIADB_STORE_DIR}" \
-	--defaults-file=/etc/my.cnf \
-	--user=mysql \
-	--datadir="${DATA_DIR}" \
-	--auth-root-authentication-method=socket
+        --basedir="${MARIADB_STORE_DIR}" \
+        --defaults-file=/etc/my.cnf \
+        --user=mysql \
+        --datadir="${DATA_DIR}" \
+        --auth-root-authentication-method=socket
 
 
 # 4. Initialize system database tables if not already initialized

@@ -37,9 +37,9 @@ then
 
 fi
 
-if [ ! -d ${HOME}/installation/logs ]
+if [ ! -d ${HOME}/logs/installation ]
 then
-        "${MKDIR}" ${HOME}/installation/logs
+        "${MKDIR}" ${HOME}/logs/installation
 fi
 
 check_config_value_script="${HOME}/utilities/config/CheckConfigValue.sh"
@@ -52,14 +52,14 @@ install_application_db_script="${HOME}/application/InstallApplicationDB.sh"
 
 if [ "$("${check_config_value_script}" DATABASEINSTALLATIONTYPE:DBaaS)" = "0" ] && [ "$("${check_config_value_script}" DATABASEINSTALLATIONTYPE:Maria)" = "1" ]
 then
-        install_log="${HOME}/installation/logs/mariadb_install-$(${DATE} | ${SED} 's/ //g')"
+        install_log="${HOME}/logs/installation/mariadb_install-$(${DATE} | ${SED} 's/ //g')"
         ${HOME}/installation/PurgeMariaMySQL.sh --remove-data
         "${install_maria_db_server_script}" --version 11.8.10 --port 2035 --bind-address 0.0.0.0 >>${install_log} 2>&1
 fi
 
 if [ "$("${check_config_value_script}" DATABASEINSTALLATIONTYPE:DBaaS)" = "0" ] && [ "$("${check_config_value_script}" DATABASEINSTALLATIONTYPE:MySQL)" = "1" ]
 then
-        install_log="${HOME}/installation/logs/mysql_install-$(${DATE} | ${SED} 's/ //g')"
+        install_log="${HOME}/logs/installation/mysql_install-$(${DATE} | ${SED} 's/ //g')"
         "${install_my_sql_server_script}" >>${install_log} 2>&1
 fi
 

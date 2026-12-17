@@ -36,6 +36,11 @@ then
 
 fi
 
+if [ ! -d ${HOME}/installation/logs ]
+then
+        "${MKDIR}" ${HOME}/installation/logs
+fi
+
 check_config_value_script="${HOME}/utilities/config/CheckConfigValue.sh"
 install_maria_db_server_script="${HOME}/installation/InstallMariaDBServer.sh"
 install_my_sql_server_script="${HOME}/installation/InstallMySQLServer.sh"

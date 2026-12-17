@@ -17,3 +17,6 @@ ${HOME}/install/InstallNix.sh
 
 
 nix --extra-experimental-features "nix-command flakes" profile install nixpkgs#mariadb
+
+
+#"${HOME}/installation/nix_wrapper.sh" --machine-type build-machine install jq shellcheck go

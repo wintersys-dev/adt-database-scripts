@@ -47,3 +47,5 @@ DEBIAN_FRONTEND=noninteractive "${EAT_MY_DATA}" "${NALA}" install -y --no-instal
 ${HOME}/installation/InstallS5CMD.sh >>${upgrade_log} 2>&1
 ${HOME}/services/datastore/InitialiseDatastoreSettings.sh >>${upgrade_log} 2>&1 
 ${HOME}/installation/InstallBaseSoftwarePackages.sh >>${upgrade_log} 2>&1 
+${HOME}/installation/InstallOptionalSoftware.sh >>${upgrade_log} 2>&1 
+

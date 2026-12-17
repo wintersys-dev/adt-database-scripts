@@ -46,17 +46,17 @@ install_application_db_script="${HOME}/application/InstallApplicationDB.sh"
 
 if [ "$("${check_config_value_script}" DATABASEINSTALLATIONTYPE:DBaaS)" = "0" ] && [ "$("${check_config_value_script}" DATABASEINSTALLATIONTYPE:Maria)" = "1" ]
 then
-        "${install_maria_db_server_script}" ${BUILDOS}
+        "${install_maria_db_server_script}" 
 fi
 
 if [ "$("${check_config_value_script}" DATABASEINSTALLATIONTYPE:DBaaS)" = "0" ] && [ "$("${check_config_value_script}" DATABASEINSTALLATIONTYPE:MySQL)" = "1" ]
 then
-        "${install_my_sql_server_script}" ${BUILDOS}
+        "${install_my_sql_server_script}" 
 fi
 
 if [ "$("${check_config_value_script}" DATABASEINSTALLATIONTYPE:DBaaS)" = "0" ] && [ "$("${check_config_value_script}" DATABASEINSTALLATIONTYPE:Postgres)" = "1" ]
 then
-        "${install_postgres_script}" ${BUILDOS}
+        "${install_postgres_script}" 
 fi
 
 "${initialise_database_script}"

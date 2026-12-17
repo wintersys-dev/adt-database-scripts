@@ -39,7 +39,7 @@ fi
 
 check_build_style_script="${HOME}/utilities/config/CheckBuildStyle.sh"
 
-install_log="${HOME}/runtime/logs/core_install-$(${DATE} | ${SED} 's/ //g')"
+install_log="${HOME}/logs/core_install-$(${DATE} | ${SED} 's/ //g')"
 "${ECHO}" "INSTALLING BASE SOFTWARE, status of the upgrade process is located at ${install_log}" 
 "${ECHO}" "THIS WILL TAKE A FEW MINUTES, PLEASE WAIT"
 "${YES}" | "${DPKG}" --configure -a

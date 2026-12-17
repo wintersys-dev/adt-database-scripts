@@ -21,6 +21,7 @@
 # You should have received a copy of the GNU General Public License
 # along with The Agile Deployment Toolkit.  If not, see <http://gnu.org>.
 ############################################################################
+set -x
 set -e
 if [ -r /home/homedir.dat ]
 then

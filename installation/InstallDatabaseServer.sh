@@ -53,7 +53,7 @@ install_application_db_script="${HOME}/application/InstallApplicationDB.sh"
 if [ "$("${check_config_value_script}" DATABASEINSTALLATIONTYPE:DBaaS)" = "0" ] && [ "$("${check_config_value_script}" DATABASEINSTALLATIONTYPE:Maria)" = "1" ]
 then
         install_log="${HOME}/installation/logs/mariadb_install-$(${DATE} | ${SED} 's/ //g')"
-        ${HOME}/installation/PurgeMariaMySQL.sh
+        ${HOME}/installation/PurgeMariaMySQL.sh --remove-data
         "${install_maria_db_server_script}" --version 11.8.10 --port 2035 --bind-address 0.0.0.0 >>${install_log} 2>&1
 fi
 

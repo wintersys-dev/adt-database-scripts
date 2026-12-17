@@ -17,15 +17,10 @@ fi
 # Install MariaDB using your Nix wrapper (caches /nix/store in S3 and symlinks binaries to /usr/local/bin)
 "${HOME}/installation/nix_wrapper.sh" --machine-type database install mariadb
 
-
-#mariadb client
-
-# Using your nix_wrapper.sh
-#"${HOME}/installation/nix_wrapper.sh" --machine-type webserver install mariadb-client
-
-# Or directly via nix profile
-#nix --extra-experimental-features "nix-command flakes" profile add nixpkgs#mariadb-client
-
+mkdir -p /etc/nix
+grep -v '^build-users-group' /etc/nix/nix.conf > /etc/nix/nix.conf.tmp 2>/dev/null || true
+echo "build-users-group =" >> /etc/nix/nix.conf.tmp
+mv /etc/nix/nix.conf.tmp /etc/nix/nix.conf
 
 MARIADB_BIN="/usr/local/bin/mariadbd"
 INSTALL_DB_BIN="/usr/local/bin/mariadb-install-db"
@@ -60,7 +55,7 @@ if [ ! -f /etc/my.cnf ]
 then
         cat << 'EOF' > /etc/my.cnf
 [client]
-port            = 2035
+port            = 3306
 socket          = /run/mysqld/mysqld.sock
 
 [mysqld]
@@ -77,15 +72,26 @@ bind-address    = 127.0.0.1
 EOF
 fi
 
+
+MARIADB_STORE_DIR="$(dirname "$(dirname "$(readlink -f /usr/local/bin/mariadb-install-db)")")"
+
+/usr/local/bin/mariadb-install-db \
+        --basedir="${MARIADB_STORE_DIR}" \
+        --defaults-file=/etc/my.cnf \
+        --user=mysql \
+        --datadir=/var/lib/mysql \
+        --auth-root-authentication-method=normal
+
+
 # 4. Initialize system database tables if not already initialized
-if [ ! -d "${DATA_DIR}/mysql" ]
-then
-        "${INSTALL_DB_BIN}" \
-                --defaults-file=/etc/my.cnf \
-                --user=mysql \
-                --datadir="${DATA_DIR}" \
-                --auth-root-authentication-method=normal
-fi
+#if [ ! -d "${DATA_DIR}/mysql" ]
+#then
+#       "${INSTALL_DB_BIN}" \
+#               --defaults-file=/etc/my.cnf \
+#               --user=mysql \
+#               --datadir="${DATA_DIR}" \
+#               --auth-root-authentication-method=normal
+#fi
 
 # 5. Create systemd service unit
 cat << 'EOF' > /etc/systemd/system/mariadb.service
@@ -108,9 +114,18 @@ LimitNOFILE=32768
 WantedBy=multi-user.target
 EOF
 
-# 6. Enable and start MariaDB
-systemctl daemon-reload
-systemctl enable --now mariadb
+for link in /usr/local/bin/*
+do
+        [ -L "${link}" ] || continue
+        target="$(readlink -f "${link}" 2>/dev/null || true)"
+        case "${target}" in
+                /nix/store/*)
+                        ln -sf "${target}" "${link}"
+                        ;;
+        esac
+done
+
+chmod 755 /nix /nix/store
 
 #Re-point /usr/local/bin symlinks directly to the world-traversable /nix/var/nix profile path
 
@@ -118,6 +133,10 @@ for bin_file in /nix/var/nix/profiles/per-user/root/profile/bin/*
 do
         [ -e "${bin_file}" ] && ln -sf "${bin_file}" "/usr/local/bin/$(basename "${bin_file}")"
 done
+
+# 6. Enable and start MariaDB
+systemctl daemon-reload
+systemctl enable --now mariadb
 
 # 2. Restart MariaDB
 systemctl restart mariadb

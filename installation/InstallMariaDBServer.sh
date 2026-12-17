@@ -432,6 +432,7 @@ log "Initialising MariaDB database"
 
 log "Installing executable symlinks"
 
+set +e
 ln -s "$CURRENT/bin/mariadbd" /usr/sbin/mariadbd
 ln -s "$CURRENT/bin/mariadbd" /usr/sbin/mysqld
 
@@ -445,7 +446,7 @@ ln -s "$CURRENT/bin/mariadb-dump" /usr/bin/mariadb-dump
 ln -s /usr/bin/mariadb-dump /usr/bin/mysqldump
 
 ln -s "$CURRENT/bin/mariadb-check" /usr/bin/mariadb-check
-
+set -e
 # ==================================================
 # Create systemd service
 # ==================================================

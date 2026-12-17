@@ -33,10 +33,6 @@ if [ -r /home/homedir.dat ]
 then
         IFS= read -r HOME < /home/homedir.dat || true
         [ -r "${HOME}/utilities/config/Environment.sh" ] && . "${HOME}/utilities/config/Environment.sh"
-elif [ -r /home/buildhome.dat ]
-then
-        IFS= read -r HOME < /home/buildhome.dat || true
-        [ -r "${HOME}/helpers/services/Environment.sh" ] && . "${HOME}/helpers/services/Environment.sh"
 fi
 
 if [ -z "${HOME:-}" ] || [ ! -d "${HOME}" ]
@@ -173,6 +169,15 @@ fi
 
 NIX_BIN="$(command -v nix || "${ECHO:-/bin/echo}" "${NIX_PROFILE_BIN}/nix")"
 BEFORE_STORE_COUNT="$("${FIND:-/usr/bin/find}" /nix/store -maxdepth 1 -mindepth 1 2>/dev/null | "${WC:-/usr/bin/wc}" -l | "${TR:-/usr/bin/tr}" -d ' ')"
+
+if ! getent group nixbld >/dev/null 2>&1
+then
+        "${MKDIR:-/bin/mkdir}" -p /etc/nix
+        "${GREP:-/bin/grep}" -v '^build-users-group' /etc/nix/nix.conf > /etc/nix/nix.conf.tmp 2>/dev/null || true
+        "${ECHO:-/bin/echo}" "build-users-group =" >> /etc/nix/nix.conf.tmp
+        "${MV:-/bin/mv}" -f /etc/nix/nix.conf.tmp /etc/nix/nix.conf
+fi
+
 
 if [ "${IS_INSTALL}" -eq 1 ] && [ $# -gt 0 ]
 then

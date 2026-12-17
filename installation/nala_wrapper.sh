@@ -2,8 +2,8 @@
 #: Name:        nala_wrapper.sh
 #: Purpose:     Wintersys Agile Deployment Toolkit wrapper for Nala with pluggable machine-specific .deb read-through caching and atomic process locking.
 #: Author:      Peter Winter
-#: Date:        16/12/2026
-#: Version:     1.0
+#: Date:        17/12/2026
+#: Version:     1.9
 #:
 #: Usage:       nala_wrapper.sh [--cache-driver <driver>] [--machine-type <type>] [--refresh-cache] [--cache-ttl <days>] <nala-args...>
 #:              nala_wrapper.sh [-h|--help]
@@ -33,6 +33,10 @@ if [ -r /home/homedir.dat ]
 then
 	IFS= read -r HOME < /home/homedir.dat || true
 	[ -r "${HOME}/utilities/config/Environment.sh" ] && . "${HOME}/utilities/config/Environment.sh"
+elif [ -r /home/buildhome.dat ]
+then
+	IFS= read -r HOME < /home/buildhome.dat || true
+	[ -r "${HOME}/helpers/services/Environment.sh" ] && . "${HOME}/helpers/services/Environment.sh"
 fi
 
 if [ -z "${HOME:-}" ] || [ ! -d "${HOME}" ]
@@ -132,7 +136,7 @@ then
 
 		BUNDLE_FILE="${OS_CODENAME}-${OS_ARCH}-${MACHINE_TYPE}-debs.tar.gz"
 
-		"${PRINTF:-/usr/bin/printf}" 'APT::Keep-Downloaded-Packages "true";\n' > "${APT_CONFIG}"
+		"${PRINTF:-/bin/printf}" 'APT::Keep-Downloaded-Packages "true";\n' > "${APT_CONFIG}"
 		"${DRIVER_DIR}/InitCache.sh" || true
 
 		if [ "${REFRESH_CACHE}" -eq 1 ]
@@ -207,7 +211,7 @@ do
 		fi
 
 		RESTORED_COUNT="$("${FIND:-/usr/bin/find}" "${APT_ARCHIVES}" -maxdepth 1 -name '*.deb' | "${WC:-/usr/bin/wc}" -l | "${TR:-/usr/bin/tr}" -d ' ')"
-		"${ECHO}" "Fast-path installing ${RESTORED_COUNT} cached .deb files directly via dpkg..."
+		"${ECHO:-/bin/echo}" "Fast-path installing ${RESTORED_COUNT} cached .deb files directly via dpkg..."
 
 		if [ -x "${EAT_MY_DATA:-/usr/bin/eatmydata}" ]
 		then
@@ -250,10 +254,10 @@ do
 			"${MKDIR:-/bin/mkdir}" -p "${HOME}/runtime"
 			"${TOUCH:-/usr/bin/touch}" "${HYDRATED_FLAG}"
 
-			if [ "${BUNDLE_RESTORED}" -eq 1 ] && [ "${NEW_DOWNLOADS}" -eq 0 ]
+			if { [ "${BUNDLE_RESTORED}" -eq 1 ] || [ "${ALREADY_HYDRATED}" -eq 1 ]; } && [ "${NEW_DOWNLOADS}" -eq 0 ]
 			then
 				"${ECHO:-/bin/echo}" "Installed packages from ${CACHE_DRIVER} cache (${BEFORE_COUNT} cached .deb files available, 0 downloaded from main repositories)."
-			elif [ "${BUNDLE_RESTORED}" -eq 1 ] && [ "${NEW_DOWNLOADS}" -gt 0 ]
+			elif { [ "${BUNDLE_RESTORED}" -eq 1 ] || [ "${ALREADY_HYDRATED}" -eq 1 ]; } && [ "${NEW_DOWNLOADS}" -gt 0 ]
 			then
 				"${ECHO:-/bin/echo}" "Installed packages using hybrid ${CACHE_DRIVER} cache + main repositories (${BEFORE_COUNT} cached, ${NEW_DOWNLOADS} newly downloaded from main repositories)."
 			else
@@ -262,7 +266,7 @@ do
 		fi
 
 		if [ "${IS_INSTALL}" -eq 1 ] && [ "${AFTER_COUNT}" -gt 0 ] && [ -x "${DRIVER_DIR}/PutCacheBundle.sh" ] && \
-			{ [ "${BUNDLE_RESTORED}" -eq 0 ] || [ "${AFTER_COUNT}" -gt "${BEFORE_COUNT}" ]; }
+			{ { [ "${BUNDLE_RESTORED}" -eq 0 ] && [ "${ALREADY_HYDRATED}" -eq 0 ]; } || [ "${AFTER_COUNT}" -gt "${BEFORE_COUNT}" ]; }
 		then
 			"${MKDIR:-/bin/mkdir}" -p "${TMP_CACHE}/upload/archives" "${TMP_CACHE}/upload/lists"
 
@@ -276,7 +280,7 @@ do
 			"${CP:-/bin/cp}" -rf "${APT_LISTS}/"* "${TMP_CACHE}/upload/lists/" 2>/dev/null || true
 			"${RM:-/bin/rm}" -rf "${TMP_CACHE}/upload/lists/partial" "${TMP_CACHE}/upload/lists/lock"
 
-			TOTAL_PACKAGED="$("${FIND:-/usr/bin/find}" "${TMP_CACHE}/upload/archives" -maxdepth 1 -name '*.deb' | "${WC:-/usr/bin/wc}" -l | "${TR:-/usr/bin/tr}" -d ' ')"
+			TOTAL_PACKAGED="$("${FIND:-/bin/find}" "${TMP_CACHE}/upload/archives" -maxdepth 1 -name '*.deb' | "${WC:-/usr/bin/wc}" -l | "${TR:-/usr/bin/tr}" -d ' ')"
 			"${ECHO:-/bin/echo}" "Packaging ${TOTAL_PACKAGED} .deb files and apt lists into ${BUNDLE_FILE} for ${CACHE_DRIVER} cache..."
 			"${TAR:-/bin/tar}" -czf "${TMP_CACHE}/${BUNDLE_FILE}" -C "${TMP_CACHE}/upload" created_at archives lists
 			if "${DRIVER_DIR}/PutCacheBundle.sh" "${TMP_CACHE}/${BUNDLE_FILE}"
@@ -310,3 +314,4 @@ done
 
 "${ECHO:-/bin/echo}" "Error: Nala failed after ${MAX_RETRIES} attempts."
 exit "${STATUS}"
+

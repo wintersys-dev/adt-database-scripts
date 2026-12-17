@@ -4,6 +4,8 @@
 #from (for example) elinks to lynx with a simple configuration change in software.dat because all the different software types are already
 #installed
 #In other words, we don't selectively install base software packages, we simply install them all
+#NOTE: firewalls (ufw) and (iptables) are special cases so don't include them  in the package list here they are dealt with in the "SetupFirewall.sh"
+#script as the simplest way to deal with their conflicts
 
 #snapd
 ca-certificates
@@ -14,7 +16,7 @@ ca-certificates
 cron
 fail2ban
 golang-go
-iptables
+#iptables
 ipcalc
 figlet
 elinks
@@ -33,6 +35,6 @@ sshpass
 ssmtp
 mailutils
 sudo
-ufw
+#ufw
 w3m
 whois

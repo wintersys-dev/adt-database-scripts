@@ -9,6 +9,7 @@ MARIADB_VERSION=""
 MARIADB_PORT="3306"
 BIND_ADDRESS="127.0.0.1"
 CLIENT_ONLY=0
+BYPASS_CACHE=0
 
 BASE="/opt/mariadb"
 RELEASES="$BASE/releases"
@@ -38,12 +39,13 @@ Optional:
   --port PORT             MariaDB port (default: 3306)
   --bind-address ADDRESS  Bind address (default: 127.0.0.1)
   --client-only           Install MariaDB client binaries only (no server/daemon)
+  --bypass-cache          Bypass S3 software-cache and download directly from MariaDB
   -h, --help              Show help
 
 Examples:
   $0 --version 11.8.10
   $0 --version 11.8.10 --port 3307 --bind-address 0.0.0.0
-  $0 --version 11.8.10 --client-only
+  $0 --version 11.8.10 --client-only --bypass-cache
 EOF
 }
 
@@ -60,7 +62,6 @@ log() {
 cleanup() {
         rm -rf "$TMP"
 }
-
 validate_arguments() {
         while [ "$#" -gt 0 ]; do
                 case "$1" in
@@ -81,6 +82,10 @@ validate_arguments() {
                                 ;;
                         --client-only)
                                 CLIENT_ONLY=1
+                                shift
+                                ;;
+                        --bypass-cache)
+                                BYPASS_CACHE=1
                                 shift
                                 ;;
                         -h|--help)
@@ -135,7 +140,6 @@ check_environment() {
         ARCHIVE="${RELEASE_NAME}.tar.gz"
         URL="https://mariadb.org{MARIADB_VERSION}/bintar-linux-systemd-${ARCH}"
 }
-
 check_dependencies() {
         REQUIRED_CMDS="wget tar sha256sum ldd grep awk find mkdir chown chmod ln"
         [ "$CLIENT_ONLY" -eq 0 ] && REQUIRED_CMDS="$REQUIRED_CMDS systemctl getent id groupadd useradd sleep journalctl"
@@ -198,7 +202,6 @@ prepare_environment() {
                 id mysql
         fi
 }
-
 acquire_software() {
         ADT_HOME=""
         [ -r /home/homedir.dat ] && IFS= read -r ADT_HOME < /home/homedir.dat || true
@@ -213,7 +216,9 @@ acquire_software() {
         CACHE_HIT=0
         MARIADB_SHA256="cached-from-s3"
 
-        if [ -n "$DS_OPS" ] && [ -x "$DS_OPS/GetFromDatastore.sh" ]; then
+        if [ "$BYPASS_CACHE" -eq 1 ]; then
+                log "Bypassing S3 software-cache (--bypass-cache)"
+        elif [ -n "$DS_OPS" ] && [ -x "$DS_OPS/GetFromDatastore.sh" ]; then
                 log "Checking S3 software-cache for $ARCHIVE"
                 "$DS_OPS/MountDatastore.sh" "software-cache" distributed >/dev/null 2>&1 || true
                 if "$DS_OPS/GetFromDatastore.sh" "software-cache" "$ARCHIVE" "$TMP" >/dev/null 2>&1 && [ -s "$TMP/$ARCHIVE" ]; then
@@ -223,7 +228,11 @@ acquire_software() {
         fi
 
         if [ "$CACHE_HIT" -eq 0 ]; then
-                log "S3 cache MISS: downloading MariaDB checksum manifest"
+                if [ "$BYPASS_CACHE" -eq 1 ]; then
+                        log "Downloading MariaDB checksum manifest"
+                else
+                        log "S3 cache MISS: downloading MariaDB checksum manifest"
+                fi
 
                 wget -q -O "$TMP/sha256sums.txt" "$URL/sha256sums.txt" ||
                         die "Failed to download checksum manifest."
@@ -266,7 +275,6 @@ acquire_software() {
                 fi
         fi
 }
-
 create_link() {
         SOURCE="$1"
         DEST="$2"
@@ -389,7 +397,6 @@ EOF
                 --skip-test-db ||
                 die "Database initialisation failed."
 }
-
 apply_permissions() {
         log "Applying MariaDB filesystem permissions"
 
@@ -552,3 +559,4 @@ apply_permissions
 register_services
 activate_services
 verify_installation
+

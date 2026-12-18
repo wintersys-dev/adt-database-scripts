@@ -62,12 +62,14 @@ install_my_sql_server_script="${HOME}/installation/InstallMySQLServer.sh"
 install_postgres_script="${HOME}/installation/InstallPostgres.sh"
 initialise_database_script="${HOME}/services/database/InitialiseDatabase.sh"
 install_application_db_script="${HOME}/application/InstallApplicationDB.sh"
+purge_maria_db_server_script="${HOME}/installation/drivers/mariadb/PurgeMaria.sh"
+
 
 
 if [ "$("${check_config_value_script}" DATABASEINSTALLATIONTYPE:DBaaS)" = "0" ] && [ "$("${check_config_value_script}" DATABASEINSTALLATIONTYPE:Maria)" = "1" ]
 then
         install_log="${HOME}/logs/installation/mariadb_install-$(${DATE} | ${SED} 's/ //g')"
-        ${HOME}/installation/PurgeMariaMySQL.sh --remove-data
+        "${purge_maria_db_server_script}" --remove-data
         "${install_maria_db_server_script}" --version 11.8.10 --port 2035 --bind-address 0.0.0.0 >>${install_log} 2>&1
 fi
 

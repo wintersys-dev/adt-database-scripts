@@ -2,7 +2,7 @@
 set -eu
 
 # ==================================================
-# MariaDB Pluggable Installer (tarball | nala | nix)
+# MariaDB Pluggable Installer (tarball | nala | guix)
 # ==================================================
 
 DRIVER="tarball"
@@ -59,7 +59,7 @@ validate_arguments() {
         done
 
         case "$DRIVER" in
-                tarball|nala|nix) ;;
+                tarball|nala|guix) ;;
                 *) die "Unsupported driver: $DRIVER (expected: tarball, nala, or nix)" ;;
         esac
 

@@ -400,7 +400,7 @@ if [ "$CACHE_HIT" -eq 0 ]; then
 
         if [ -n "$DS_OPS" ] && [ -x "$DS_OPS/PutToDatastore.sh" ]; then
                 log "Uploading verified $ARCHIVE to S3 software-cache"
-                "$DS_OPS/PutToDatastore.sh" "software-cache" "$TMP/$ARCHIVE" root distributed yes ||
+                "$DS_OPS/PutToDatastore.sh" "software-cache" "$TMP/$ARCHIVE" root distributed no ||
                         log "Warning: Failed to upload $ARCHIVE to S3 software-cache"
         fi
 fi

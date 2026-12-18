@@ -69,7 +69,15 @@ if [ "$("${check_config_value_script}" DATABASEINSTALLATIONTYPE:DBaaS)" = "0" ] 
 then
         install_log="${HOME}/logs/installation/mariadb_install-$(${DATE} | ${SED} 's/ //g')"
         "${purge_maria_db_server_script}" --remove-data
-        "${install_maria_db_server_script}" --version 11.8.10 --port 2035 --bind-address 0.0.0.0 >>${install_log} 2>&1
+
+        
+     #   "${install_maria_db_server_script}" --version 11.8.10 --port 2035 --bind-address 0.0.0.0 >>${install_log} 2>&1
+        ${HOME}/installation/drivers/mariadb/PurgeMariaDB.sh 
+        ${HOME}/installation/drivers/mariadb/InstallMariaDB.sh --driver tarball --version 11.8.10 --port 2035 --bind-address 0.0.0.0
+#./InstallMariaDB.sh --driver nala    --version 11.8.10 --port 2035 --bind-address 0.0.0.0
+#./InstallMariaDB.sh --driver nix     --version 11.8.10 --port 2035 --bind-address 0.0.0.0
+#./InstallMariaDB.sh --driver tarball --version 11.8.10 --client-only
+
 fi
 
 if [ "$("${check_config_value_script}" DATABASEINSTALLATIONTYPE:DBaaS)" = "0" ] && [ "$("${check_config_value_script}" DATABASEINSTALLATIONTYPE:MySQL)" = "1" ]

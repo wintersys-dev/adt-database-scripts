@@ -39,9 +39,18 @@ if [ -n "${MARIADB_VERSION}" ]; then
         PKG_VER="$(apt-cache madison mariadb-server | awk -F'|' -v v="${MAJOR_MINOR}" '$2 ~ v {gsub(/^[ \t]+|[ \t]+$/, "", $2); print $2; exit}')"
     fi
     [ -n "${PKG_VER}" ] || { echo "ERROR: Neither ${MARIADB_VERSION} nor ${MAJOR_MINOR} found in repo" >&2; exit 1; }
-    DEBIAN_FRONTEND=noninteractive nala install -y "mariadb-server=${PKG_VER}" "mariadb-client=${PKG_VER}" </dev/null
+    until DEBIAN_FRONTEND=noninteractive nala install -y "mariadb-server=${PKG_VER}" "mariadb-client=${PKG_VER}" </dev/null
+    do
+        echo "Package lock is busy. Retrying in 5 seconds..."
+        sleep 5
+    done
+    
 else
-    DEBIAN_FRONTEND=noninteractive nala install -y mariadb-server mariadb-client </dev/null
+    until  DEBIAN_FRONTEND=noninteractive nala install -y mariadb-server mariadb-client </dev/null
+    do
+        echo "Package lock is busy. Retrying in 5 seconds..."
+        sleep 5
+    done   
 fi
 
 # 3. Write port & bind-address override

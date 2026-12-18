@@ -73,7 +73,7 @@ then
         
      #   "${install_maria_db_server_script}" --version 11.8.10 --port 2035 --bind-address 0.0.0.0 >>${install_log} 2>&1
         ${HOME}/installation/mariadb/PurgeMariaDB.sh 
-        ${HOME}/installation/mariadb/InstallMariaDB.sh --driver tarball--version 11.8.10 --port 2035 --bind-address 0.0.0.0
+        ${HOME}/installation/mariadb/InstallMariaDB.sh --driver tarball --version 11.8.10 --port 2035 --bind-address 0.0.0.0
 #./InstallMariaDB.sh --driver nala    --version 11.8.10 --port 2035 --bind-address 0.0.0.0
 #./InstallMariaDB.sh --driver nix     --version 11.8.10 --port 2035 --bind-address 0.0.0.0
 #./InstallMariaDB.sh --driver tarball --version 11.8.10 --client-only

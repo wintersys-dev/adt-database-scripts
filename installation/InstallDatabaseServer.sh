@@ -42,8 +42,22 @@ then
         "${MKDIR}" ${HOME}/logs/installation
 fi
 
+software_file="${HOME}/runtime/software.dat"
+if [ ! -f "${software_file}" ] || [ ! -r "${software_file}" ]
+then
+        "${ECHO}" "Error: Cannot read software configuration file at ${software_file}" >&2
+        exit 1
+fi
+
+driver="nala"
+
+if [ "$(${AWK} -F':' '/^MARIADB:tarball/' "${software_file}" 2>/dev/null | "${TR}" -d ' ')" != "" ]
+then
+        driver="tarball"
+fi
+
 check_config_value_script="${HOME}/utilities/config/CheckConfigValue.sh"
-install_maria_db_server_script="${HOME}/installation/InstallMariaDBServer.sh"
+install_maria_db_server_script="${HOME}/installation/drivers/${driver}/InstallMariaDBServer.sh"
 install_my_sql_server_script="${HOME}/installation/InstallMySQLServer.sh"
 install_postgres_script="${HOME}/installation/InstallPostgres.sh"
 initialise_database_script="${HOME}/services/database/InitialiseDatabase.sh"

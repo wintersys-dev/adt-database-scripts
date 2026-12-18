@@ -3,9 +3,9 @@
 #: Purpose:     Wintersys Agile Deployment Toolkit wrapper for Nala with pluggable machine-specific .deb read-through caching and atomic process locking.
 #: Author:      Peter Winter
 #: Date:        18/12/2026
-#: Version:     2.0
+#: Version:     1.0
 #:
-#: Usage:       nala_wrapper.sh [--cache-driver <driver>] [--machine-type <type>] [--refresh-cache] [--bypass-cache] [--cache-ttl <days>] <nala-args...>
+#: Usage:       nala_wrapper.sh [--cache-type <type>] [--machine-type <type>] [--refresh-cache] [--bypass-cache] [--cache-ttl <days>] <nala-args...>
 #:              nala_wrapper.sh [-h|--help]
 ###################################################################################
 # License Agreement:
@@ -45,7 +45,7 @@ then
 	exit 1
 fi
 
-CACHE_DRIVER="s3"
+CACHE_TYPE="s3"
 REFRESH_CACHE="${REFRESH_PKG_CACHE:-0}"
 BYPASS_CACHE="${BYPASS_PKG_CACHE:-0}"
 CACHE_TTL_DAYS="${PKG_CACHE_TTL_DAYS:-7}"
@@ -70,8 +70,8 @@ do
 	I=$((I + 1))
 
 	case "${ARG}" in
-		--cache-driver)
-			CACHE_DRIVER="$1"
+		--cache-type)
+			CACHE_TYPE="$1"
 			shift
 			I=$((I + 1))
 			;;
@@ -109,20 +109,19 @@ trap cleanup EXIT HUP INT TERM
 
 exec 9>"${LOCK_FILE}"
 "${FLOCK:-/usr/bin/flock}" -x 9
-DRIVER_DIR="${HOME}/installation/cache_drivers/${CACHE_DRIVER}"
+DRIVER_DIR="${HOME}/installation/cache_types/${CACHE_TYPE}"
 IS_INSTALL=0
 BUNDLE_RESTORED=0
 ALREADY_HYDRATED=0
-
 if [ "${1:-}" = "install" ]
 then
 	if [ "${BYPASS_CACHE}" -eq 1 ]
 	then
 		"${ECHO:-/bin/echo}" "Cache bypassed (--bypass-cache). Installing directly from main repositories: $*"
 		DEBIAN_FRONTEND=noninteractive "${NALA:-/usr/bin/nala}" update < /dev/null
-	elif [ "${CACHE_DRIVER}" != "none" ] && [ -x "${DRIVER_DIR}/InitCache.sh" ] && [ -x "${DRIVER_DIR}/GetCacheBundle.sh" ]
+	elif [ "${CACHE_TYPE}" != "none" ] && [ -x "${DRIVER_DIR}/InitCache.sh" ] && [ -x "${DRIVER_DIR}/GetCacheBundle.sh" ]
 	then
-		"${ECHO:-/bin/echo}" "Preparing to install packages (driver: ${CACHE_DRIVER}): $*"
+		"${ECHO:-/bin/echo}" "Preparing to install packages (cache type: ${CACHE_TYPE}): $*"
 		IS_INSTALL=1
 		OS_CODENAME="$("${AWK:-/usr/bin/awk}" -F= '/^VERSION_CODENAME=/{print $2}' /etc/os-release 2>/dev/null || "${ECHO:-/bin/echo}" linux)"
 		OS_ARCH="$("${DPKG:-/usr/bin/dpkg}" --print-architecture 2>/dev/null || "${ECHO:-/bin/echo}" amd64)"
@@ -150,7 +149,7 @@ then
 		if [ "${REFRESH_CACHE}" -eq 1 ]
 		then
 			"${RM:-/bin/rm}" -f "${HYDRATED_FLAG}" "${CREATED_AT_FILE}"
-			"${ECHO:-/bin/echo}" "Cache refresh requested (--refresh-cache). Bypassing ${CACHE_DRIVER} cache and fetching from main repositories..."
+			"${ECHO:-/bin/echo}" "Cache refresh requested (--refresh-cache). Bypassing ${CACHE_TYPE} cache and fetching from main repositories..."
 		elif [ -f "${HYDRATED_FLAG}" ]
 		then
 			ALREADY_HYDRATED=1
@@ -172,12 +171,12 @@ then
 
 				RESTORED_COUNT="$("${FIND:-/usr/bin/find}" "${APT_ARCHIVES}" -maxdepth 1 -name '*.deb' | "${WC:-/usr/bin/wc}" -l | "${TR:-/usr/bin/tr}" -d ' ')"
 				BUNDLE_RESTORED=1
-				"${ECHO:-/bin/echo}" "Cache HIT [${CACHE_DRIVER}] (${BUNDLE_FILE}, age: ${AGE_DAYS}d/${CACHE_TTL_DAYS}d). Staged ${RESTORED_COUNT} cached .deb files."
+				"${ECHO:-/bin/echo}" "Cache HIT [${CACHE_TYPE}] (${BUNDLE_FILE}, age: ${AGE_DAYS}d/${CACHE_TTL_DAYS}d). Staged ${RESTORED_COUNT} cached .deb files."
 			else
-				"${ECHO:-/bin/echo}" "Cache EXPIRED [${CACHE_DRIVER}] (${BUNDLE_FILE}, age: ${AGE_DAYS}d > ${CACHE_TTL_DAYS}d). Fetching fresh packages from main repositories..."
+				"${ECHO:-/bin/echo}" "Cache EXPIRED [${CACHE_TYPE}] (${BUNDLE_FILE}, age: ${AGE_DAYS}d > ${CACHE_TTL_DAYS}d). Fetching fresh packages from main repositories..."
 			fi
 		else
-			"${ECHO:-/bin/echo}" "Cache MISS [${CACHE_DRIVER}] (${BUNDLE_FILE}). Fetching packages from main repositories..."
+			"${ECHO:-/bin/echo}" "Cache MISS [${CACHE_TYPE}] (${BUNDLE_FILE}). Fetching packages from main repositories..."
 		fi
 
 		if [ "${BUNDLE_RESTORED}" -eq 0 ] && [ "${ALREADY_HYDRATED}" -eq 0 ]
@@ -186,7 +185,7 @@ then
 			DEBIAN_FRONTEND=noninteractive "${NALA:-/usr/bin/nala}" update < /dev/null
 		fi
 	else
-		"${ECHO:-/bin/echo}" "Caching disabled or driver '${CACHE_DRIVER}' not found. Installing directly from main repositories..."
+		"${ECHO:-/bin/echo}" "Caching disabled or cache type '${CACHE_TYPE}' not found. Installing directly from main repositories..."
 		DEBIAN_FRONTEND=noninteractive "${NALA:-/usr/bin/nala}" update < /dev/null
 	fi
 fi
@@ -266,10 +265,10 @@ do
 
 			if { [ "${BUNDLE_RESTORED}" -eq 1 ] || [ "${ALREADY_HYDRATED}" -eq 1 ]; } && [ "${NEW_DOWNLOADS}" -eq 0 ]
 			then
-				"${ECHO:-/bin/echo}" "Installed packages from ${CACHE_DRIVER} cache (${BEFORE_COUNT} cached .deb files available, 0 downloaded from main repositories)."
+				"${ECHO:-/bin/echo}" "Installed packages from ${CACHE_TYPE} cache (${BEFORE_COUNT} cached .deb files available, 0 downloaded from main repositories)."
 			elif { [ "${BUNDLE_RESTORED}" -eq 1 ] || [ "${ALREADY_HYDRATED}" -eq 1 ]; } && [ "${NEW_DOWNLOADS}" -gt 0 ]
 			then
-				"${ECHO:-/bin/echo}" "Installed packages using hybrid ${CACHE_DRIVER} cache + main repositories (${BEFORE_COUNT} cached, ${NEW_DOWNLOADS} newly downloaded from main repositories)."
+				"${ECHO:-/bin/echo}" "Installed packages using hybrid ${CACHE_TYPE} cache + main repositories (${BEFORE_COUNT} cached, ${NEW_DOWNLOADS} newly downloaded from main repositories)."
 			else
 				"${ECHO:-/bin/echo}" "Installed packages from main repositories (${NEW_DOWNLOADS} .deb files downloaded)."
 			fi
@@ -294,8 +293,8 @@ do
 			"${CP:-/bin/cp}" -rf "${APT_LISTS}/"* "${TMP_CACHE}/upload/lists/" 2>/dev/null || true
 			"${RM:-/bin/rm}" -rf "${TMP_CACHE}/upload/lists/partial" "${TMP_CACHE}/upload/lists/lock"
 
-			TOTAL_PACKAGED="$("${FIND:-/bin/find}" "${TMP_CACHE}/upload/archives" -maxdepth 1 -name '*.deb' | "${WC:-/usr/bin/wc}" -l | "${TR:-/usr/bin/tr}" -d ' ')"
-			"${ECHO:-/bin/echo}" "Packaging ${TOTAL_PACKAGED} .deb files and apt lists into ${BUNDLE_FILE} for ${CACHE_DRIVER} cache..."
+			TOTAL_PACKAGED="$("${FIND:-/bin/find}" "${TMP_CACHE}/upload/archives" -maxdepth 1 -name '*.deb' | "${WC:-/usr/bin/wc}" -l | "${TR:-/bin/tr}" -d ' ')"
+			"${ECHO:-/bin/echo}" "Packaging ${TOTAL_PACKAGED} .deb files and apt lists into ${BUNDLE_FILE} for ${CACHE_TYPE} cache..."
 			if command -v pigz >/dev/null 2>&1
 			then
 				"${TAR:-/bin/tar}" -cf - -C "${TMP_CACHE}/upload" created_at archives lists | pigz > "${TMP_CACHE}/${BUNDLE_FILE}"
@@ -305,9 +304,9 @@ do
 
 			if "${DRIVER_DIR}/PutCacheBundle.sh" "${TMP_CACHE}/${BUNDLE_FILE}"
 			then
-				"${ECHO:-/bin/echo}" "Successfully stored ${BUNDLE_FILE} via ${CACHE_DRIVER} cache driver."
+				"${ECHO:-/bin/echo}" "Successfully stored ${BUNDLE_FILE} via ${CACHE_TYPE} cache."
 			else
-				"${ECHO:-/bin/echo}" "Warning: Cache store failed for ${BUNDLE_FILE} via ${CACHE_DRIVER} driver."
+				"${ECHO:-/bin/echo}" "Warning: Cache store failed for ${BUNDLE_FILE} via ${CACHE_TYPE} cache."
 			fi
 		fi
 
@@ -334,3 +333,4 @@ done
 
 "${ECHO:-/bin/echo}" "Error: Nala failed after ${MAX_RETRIES} attempts."
 exit "${STATUS}"
+

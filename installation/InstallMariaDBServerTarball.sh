@@ -184,6 +184,7 @@ done
 
 umask 077
 mkdir -p "$TMP" "$RELEASES"
+
 # ==================================================
 # Create mysql system account (server mode only)
 # ==================================================
@@ -280,16 +281,15 @@ if [ "$CLIENT_ONLY" -eq 1 ]; then
         log "Extracting MariaDB client binaries only"
         mkdir -p "$RELEASE_DIR/bin" "$RELEASE_DIR/lib"
 
-        tar -xzf "$TMP/$ARCHIVE" -C "$TMP" \
-                "$RELEASE_NAME/bin/mariadb" \
-                "$RELEASE_NAME/bin/mariadb-admin" \
-                "$RELEASE_NAME/bin/mariadb-dump" \
-                "$RELEASE_NAME/bin/mariadb-check" \
-                "$RELEASE_NAME/lib" ||
-                die "MariaDB client extraction failed."
+        tar -xzf "$TMP/$ARCHIVE" -C "$TMP" || die "MariaDB client extraction failed."
+        EXTRACTED_DIR="$(find "$TMP" -maxdepth 1 -mindepth 1 -type d -name 'mariadb-*' | head -n 1)"
+        [ -d "$EXTRACTED_DIR" ] || die "Could not locate extracted MariaDB directory."
 
-        mv "$TMP/$RELEASE_NAME/bin/"* "$RELEASE_DIR/bin/"
-        mv "$TMP/$RELEASE_NAME/lib/"* "$RELEASE_DIR/lib/"
+        mv "$EXTRACTED_DIR/bin/mariadb" \
+           "$EXTRACTED_DIR/bin/mariadb-admin" \
+           "$EXTRACTED_DIR/bin/mariadb-dump" \
+           "$EXTRACTED_DIR/bin/mariadb-check" "$RELEASE_DIR/bin/"
+        mv "$EXTRACTED_DIR/lib/"* "$RELEASE_DIR/lib/" 2>/dev/null || true
 
         [ -x "$RELEASE_DIR/bin/mariadb" ] || die "MariaDB client binary not found."
 
@@ -344,6 +344,7 @@ if [ "$CLIENT_ONLY" -eq 0 ]; then
         create_link "$CURRENT/bin/mariadbd" /usr/sbin/mariadbd
         create_link "$CURRENT/bin/mariadbd" /usr/sbin/mysqld
 fi
+
 # ==================================================
 # Client-only branch finishes here
 # ==================================================

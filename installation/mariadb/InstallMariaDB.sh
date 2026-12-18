@@ -2,7 +2,7 @@
 set -eu
 
 # ==================================================
-# MariaDB Pluggable Installer (tarball | nala | guix)
+# MariaDB Pluggable Installer (tarball | nala )
 # ==================================================
 
 DRIVER="tarball"

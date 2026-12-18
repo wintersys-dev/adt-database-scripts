@@ -57,7 +57,7 @@ then
 fi
 
 check_config_value_script="${HOME}/utilities/config/CheckConfigValue.sh"
-install_maria_db_server_script="${HOME}/installation/drivers/${driver}/InstallMariaDBServer.sh"
+install_maria_db_server_script="${HOME}/installation/drivers/mariadb/${driver}/InstallMariaDBServer.sh"
 install_my_sql_server_script="${HOME}/installation/InstallMySQLServer.sh"
 install_postgres_script="${HOME}/installation/InstallPostgres.sh"
 initialise_database_script="${HOME}/services/database/InitialiseDatabase.sh"

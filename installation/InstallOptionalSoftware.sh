@@ -21,7 +21,6 @@
 # You should have received a copy of the GNU General Public License
 # along with The Agile Deployment Toolkit.  If not, see <http://gnu.org>.
 ############################################################################
-set -x
 set -e
 
 if [ -r /home/homedir.dat ]
@@ -41,6 +40,4 @@ then
         "${MKDIR}" ${HOME}/installation/logs
 fi
 
-install_log="${HOME}/installation/logs/optional_install-$(${DATE} | ${SED} 's/ //g')"
-
-${HOME}/installation/InstallDatabase.sh >>${install_log} 2>&1
+${HOME}/installation/InstallDatabase.sh

@@ -29,11 +29,11 @@ MARIADB_ADMIN_BIN=""
 
 usage() {
         cat <<EOF
-Usage: $0 [--driver tarball|nala|guix] [--version VERSION] [OPTIONS]
+Usage: $0 [--driver tarball|nala] [--version VERSION] [OPTIONS]
 
 Optional:
-  --driver DRIVER         Installation backend: tarball, nala, or guix (default: tarball)
-  --version VERSION       MariaDB version (required for tarball, optional for nala/guix)
+  --driver DRIVER         Installation backend: tarball, nala (default: tarball)
+  --version VERSION       MariaDB version (required for tarball, optional for nala)
   --port PORT             MariaDB port (default: 3306)
   --bind-address ADDRESS  Bind address (default: 127.0.0.1)
   --client-only           Install MariaDB client binaries only (no server/daemon)
@@ -59,8 +59,8 @@ validate_arguments() {
         done
 
         case "$DRIVER" in
-                tarball|nala|guix) ;;
-                *) die "Unsupported driver: $DRIVER (expected: tarball, nala, or nix)" ;;
+                tarball|nala) ;;
+                *) die "Unsupported driver: $DRIVER (expected: tarball, nala)" ;;
         esac
 
         if [ -n "$MARIADB_VERSION" ]; then

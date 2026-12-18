@@ -22,17 +22,29 @@ while [ "$#" -gt 0 ]; do
     esac
 done
 
-# 1. Install MariaDB (uses exact version if specified, otherwise repo default)
+# 1. Configure official MariaDB repository if --version is specified
+if [ -n "${MARIADB_VERSION}" ]; then
+    MAJOR_MINOR="$(printf '%s' "${MARIADB_VERSION}" | cut -d. -f1,2)"
+    wget -qO - https://mariadb.com | /bin/sh -s -- --mariadb-server-version="mariadb-${MAJOR_MINOR}" </dev/null
+fi
+
 DEBIAN_FRONTEND=noninteractive nala update </dev/null
+
+# 2. Try exact version first; fall back to major.minor series (e.g. 11.8.10 -> 11.8)
 if [ -n "${MARIADB_VERSION}" ]; then
     PKG_VER="$(apt-cache madison mariadb-server | awk -F'|' -v v="${MARIADB_VERSION}" '$2 ~ v {gsub(/^[ \t]+|[ \t]+$/, "", $2); print $2; exit}')"
-    [ -n "${PKG_VER}" ] || { echo "ERROR: Version ${MARIADB_VERSION} not found in repo" >&2; exit 1; }
+    if [ -z "${PKG_VER}" ]; then
+        MAJOR_MINOR="$(printf '%s' "${MARIADB_VERSION}" | cut -d. -f1,2)"
+        echo "Exact version ${MARIADB_VERSION} not found; falling back to ${MAJOR_MINOR} series..."
+        PKG_VER="$(apt-cache madison mariadb-server | awk -F'|' -v v="${MAJOR_MINOR}" '$2 ~ v {gsub(/^[ \t]+|[ \t]+$/, "", $2); print $2; exit}')"
+    fi
+    [ -n "${PKG_VER}" ] || { echo "ERROR: Neither ${MARIADB_VERSION} nor ${MAJOR_MINOR} found in repo" >&2; exit 1; }
     DEBIAN_FRONTEND=noninteractive nala install -y "mariadb-server=${PKG_VER}" "mariadb-client=${PKG_VER}" </dev/null
 else
     DEBIAN_FRONTEND=noninteractive nala install -y mariadb-server mariadb-client </dev/null
 fi
 
-# 2. Write port & bind-address override
+# 3. Write port & bind-address override
 mkdir -p /etc/mysql/mariadb.conf.d
 cat > "${CONFIG_FILE}" <<EOF
 [mysqld]
@@ -43,7 +55,7 @@ collation-server = utf8mb4_unicode_ci
 symbolic-links = 0
 EOF
 
-# 3. Restart and wait until ready
+# 4. Restart and wait until ready
 systemctl enable --now mariadb.service
 systemctl restart mariadb.service
 for i in $(seq 1 30); do
@@ -52,5 +64,6 @@ for i in $(seq 1 30); do
 done
 
 mariadb-admin ping --silent >/dev/null 2>&1 || { echo "ERROR: MariaDB failed to start" >&2; exit 1; }
-echo "MariaDB ready on ${BIND_ADDRESS}:${MARIADB_PORT}"
+echo "MariaDB ready on ${BIND_ADDRESS}:${MARIADB_PORT} (installed: $(mariadb --version))"
+
 

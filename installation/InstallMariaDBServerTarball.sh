@@ -351,7 +351,7 @@ fi
 
 if [ "$CLIENT_ONLY" -eq 1 ]; then
         mkdir -p "$CONFIGDIR"
-        chmod 755 "$BASE" "$RELEASES" "$RELEASE_DIR" "$CURRENT/bin" "$CONFIGDIR"
+        chmod 755 "$BASE" "$RELEASES" "$RELEASE_DIR" "$CURRENT/bin" "$CURRENT/lib" "$CONFIGDIR"
         chmod 755 "$CURRENT/bin/mariadb" "$CURRENT/bin/mariadb-admin" "$CURRENT/bin/mariadb-dump" "$CURRENT/bin/mariadb-check"
 
         cat > "$CONFIGDIR/my.cnf" <<EOF

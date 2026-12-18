@@ -306,22 +306,105 @@ esac
         die "Invalid SHA256 checksum length."
 
 # ==================================================
-# Download and verify archive
+# Download and verify archive without cache
 # ==================================================
 
-log "Downloading MariaDB $MARIADB_VERSION"
+#log "Downloading MariaDB $MARIADB_VERSION"
+#
+#wget -q -O "$TMP/$ARCHIVE" \
+#        "$URL/$ARCHIVE" ||
+#        die "MariaDB download failed."
 
-wget -q -O "$TMP/$ARCHIVE" \
-        "$URL/$ARCHIVE" ||
-        die "MariaDB download failed."
+#log "Verifying SHA256"
 
-log "Verifying SHA256"
+#printf '%s  %s\n' \
+ #       "$MARIADB_SHA256" \
+  #      "$TMP/$ARCHIVE" |
+   #     sha256sum -c - ||
+    #    die "MariaDB checksum verification failed."
 
-printf '%s  %s\n' \
-        "$MARIADB_SHA256" \
-        "$TMP/$ARCHIVE" |
-        sha256sum -c - ||
-        die "MariaDB checksum verification failed."
+
+# ==================================================
+# Download and verify archive (S3 read-through cache)
+# ==================================================
+
+ADT_HOME=""
+[ -r /home/homedir.dat ] && IFS= read -r ADT_HOME < /home/homedir.dat || true
+[ -z "$ADT_HOME" ] && [ -r /home/buildhome.dat ] && IFS= read -r ADT_HOME < /home/buildhome.dat || true
+
+DS_OPS=""
+if [ -n "$ADT_HOME" ]; then
+        [ -d "$ADT_HOME/providerscripts/datastore" ] && DS_OPS="$ADT_HOME/providerscripts/datastore"
+        [ -z "$DS_OPS" ] && [ -d "$ADT_HOME/services/datastore/operations" ] && DS_OPS="$ADT_HOME/services/datastore/operations"
+fi
+
+CACHE_HIT=0
+MARIADB_SHA256="cached-from-s3"
+
+if [ -n "$DS_OPS" ] && [ -x "$DS_OPS/GetFromDatastore.sh" ]; then
+        log "Checking S3 software-cache for $ARCHIVE"
+        "$DS_OPS/MountDatastore.sh" "software-cache" distributed >/dev/null 2>&1 || true
+        if "$DS_OPS/GetFromDatastore.sh" "software-cache" "$ARCHIVE" "$TMP" >/dev/null 2>&1 && [ -s "$TMP/$ARCHIVE" ]; then
+                log "S3 cache HIT: retrieved $ARCHIVE from S3"
+                CACHE_HIT=1
+        fi
+fi
+
+if [ "$CACHE_HIT" -eq 0 ]; then
+        log "S3 cache MISS: downloading MariaDB checksum manifest"
+
+        wget -q -O "$TMP/sha256sums.txt" \
+                "$URL/sha256sums.txt" ||
+                die "Failed to download checksum manifest."
+
+        MARIADB_SHA256=$(
+                awk -v file="$ARCHIVE" '
+                {
+                        name=$2
+                        sub(/^\*/, "", name)
+                        sub(/^.*\//, "", name)
+
+                        if (name == file) {
+                                print $1
+                                count++
+                        }
+                }
+                END {
+                        if (count != 1) exit 1
+                }
+                ' "$TMP/sha256sums.txt"
+        ) || die "Could not find unique SHA256 checksum."
+
+        case "$MARIADB_SHA256" in
+                *[!0123456789abcdefABCDEF]*)
+                        die "Invalid SHA256 checksum."
+                        ;;
+        esac
+
+        [ "${#MARIADB_SHA256}" -eq 64 ] ||
+                die "Invalid SHA256 checksum length."
+
+        log "Downloading MariaDB $MARIADB_VERSION from archive.mariadb.org"
+
+        wget -q -O "$TMP/$ARCHIVE" \
+                "$URL/$ARCHIVE" ||
+                die "MariaDB download failed."
+
+        log "Verifying SHA256"
+
+        printf '%s  %s\n' \
+                "$MARIADB_SHA256" \
+                "$TMP/$ARCHIVE" |
+                sha256sum -c - ||
+                die "MariaDB checksum verification failed."
+
+        if [ -n "$DS_OPS" ] && [ -x "$DS_OPS/PutToDatastore.sh" ]; then
+                log "Uploading verified $ARCHIVE to S3 software-cache"
+                "$DS_OPS/PutToDatastore.sh" "software-cache" "$TMP/$ARCHIVE" root distributed yes ||
+                        log "Warning: Failed to upload $ARCHIVE to S3 software-cache"
+        fi
+fi
+
 
 # ==================================================
 # Extract archive

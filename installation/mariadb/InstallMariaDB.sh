@@ -29,11 +29,11 @@ MARIADB_ADMIN_BIN=""
 
 usage() {
         cat <<EOF
-Usage: $0 [--driver tarball|nala|nix] [--version VERSION] [OPTIONS]
+Usage: $0 [--driver tarball|nala|guix] [--version VERSION] [OPTIONS]
 
 Optional:
-  --driver DRIVER         Installation backend: tarball, nala, or nix (default: tarball)
-  --version VERSION       MariaDB version (required for tarball, optional for nala/nix)
+  --driver DRIVER         Installation backend: tarball, nala, or guix (default: tarball)
+  --version VERSION       MariaDB version (required for tarball, optional for nala/guix)
   --port PORT             MariaDB port (default: 3306)
   --bind-address ADDRESS  Bind address (default: 127.0.0.1)
   --client-only           Install MariaDB client binaries only (no server/daemon)

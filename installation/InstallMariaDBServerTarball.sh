@@ -135,7 +135,7 @@ DATADIR="/var/lib/mysql"
 LOGDIR="/var/log/mysql"
 CONFIGDIR="/etc/mysql"
 ARCHIVE="${RELEASE_NAME}.tar.gz"
-URL="https://mariadb.org{MARIADB_VERSION}/bintar-linux-systemd-${ARCH}"
+URL="https://archive.mariadb.org/mariadb-${MARIADB_VERSION}/bintar-linux-systemd-${ARCH}"
 UNIT="/etc/systemd/system/mariadb.service"
 TMP="/tmp/mariadb-install-$$"
 

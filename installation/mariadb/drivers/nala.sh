@@ -48,7 +48,10 @@ driver_install_software() {
                 [ "$CLIENT_ONLY" -eq 1 ] && PKGS="mariadb-client" || PKGS="mariadb-server mariadb-client"
         fi
 
-        "$NALA_WRAPPER" --machine-type "$ROLE" install -y $PKGS
+        NALA_ARGS=""
+        [ "${BYPASS_CACHE:-0}" -eq 1 ] && NALA_ARGS="--bypass-cache"
+
+        "$NALA_WRAPPER" --machine-type "$ROLE" $NALA_ARGS install -y $PKGS
 }
 
 driver_configure_backend() { :; }

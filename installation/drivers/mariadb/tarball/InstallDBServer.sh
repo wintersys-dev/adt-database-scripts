@@ -202,6 +202,7 @@ prepare_environment() {
                 id mysql
         fi
 }
+
 acquire_software() {
         ADT_HOME=""
         [ -r /home/homedir.dat ] && IFS= read -r ADT_HOME < /home/homedir.dat || true
@@ -217,7 +218,7 @@ acquire_software() {
         MARIADB_SHA256="cached-from-s3"
 
         if [ "$BYPASS_CACHE" -eq 1 ]; then
-                log "Bypassing S3 software-cache (--bypass-cache)"
+                log "Bypassing S3 software-cache completely (--bypass-cache)"
         elif [ -n "$DS_OPS" ] && [ -x "$DS_OPS/GetFromDatastore.sh" ]; then
                 log "Checking S3 software-cache for $ARCHIVE"
                 "$DS_OPS/MountDatastore.sh" "software-cache" distributed >/dev/null 2>&1 || true
@@ -268,13 +269,14 @@ acquire_software() {
                 printf '%s  %s\n' "$MARIADB_SHA256" "$TMP/$ARCHIVE" | sha256sum -c - ||
                         die "MariaDB checksum verification failed."
 
-                if [ -n "$DS_OPS" ] && [ -x "$DS_OPS/PutToDatastore.sh" ]; then
+                if [ "$BYPASS_CACHE" -eq 0 ] && [ -n "$DS_OPS" ] && [ -x "$DS_OPS/PutToDatastore.sh" ]; then
                         log "Uploading verified $ARCHIVE to S3 software-cache"
                         "$DS_OPS/PutToDatastore.sh" "software-cache" "$TMP/$ARCHIVE" root distributed no ||
                                 log "Warning: Failed to upload $ARCHIVE to S3 software-cache"
                 fi
         fi
 }
+
 create_link() {
         SOURCE="$1"
         DEST="$2"

@@ -39,7 +39,7 @@ Optional:
   --port PORT             MariaDB port (default: 3306)
   --bind-address ADDRESS  Bind address (default: 127.0.0.1)
   --client-only           Install MariaDB client binaries only (no server/daemon)
-  --bypass-cache          Bypass S3 software-cache and download directly from MariaDB
+  --bypass-cache          Bypass S3 software-cache completely (no S3 read or write)
   -h, --help              Show help
 
 Examples:

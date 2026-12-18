@@ -61,7 +61,9 @@ done < "${HOME}/runtime/software_packages.dat"
 
 if [ -n "${all_packages}" ]
 then
-        "${HOME}/installation/nala_wrapper.sh" --machine-type database --cache-driver s3 --bypass-cache install ${all_packages} -y --no-install-recommends >>${install_log} 2>&1
+      #  "${HOME}/installation/nala_wrapper.sh" --machine-type database --cache-driver s3 --bypass-cache install ${all_packages} -y --no-install-recommends >>${install_log} 2>&1
+        "${HOME}/installation/nala_wrapper.sh" install ${all_packages} -y --no-install-recommends >>${install_log} 2>&1
+
 fi
 
 check_build_style_script="${HOME}/utilities/config/CheckBuildStyle.sh"

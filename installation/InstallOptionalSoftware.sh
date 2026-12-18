@@ -43,6 +43,4 @@ fi
 
 install_log="${HOME}/installation/logs/optional_install-$(${DATE} | ${SED} 's/ //g')"
 
-${HOME}/installation/InstallGUIX.sh >>${install_log} 2>&1
-
 ${HOME}/installation/InstallDatabase.sh >>${install_log} 2>&1

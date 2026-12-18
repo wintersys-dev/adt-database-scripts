@@ -13,7 +13,7 @@ driver_check_dependencies() {
         RELEASE_NAME="mariadb-${MARIADB_VERSION}-linux-systemd-${ARCH}"
         RELEASE_DIR="$RELEASES/$RELEASE_NAME"
         ARCHIVE="${RELEASE_NAME}.tar.gz"
-        URL="https://mariadb.org{MARIADB_VERSION}/bintar-linux-systemd-${ARCH}"
+        URL="https://archive.mariadb.org/mariadb-${MARIADB_VERSION}/bintar-linux-systemd-${ARCH}"
 }
 
 driver_check_existing() {

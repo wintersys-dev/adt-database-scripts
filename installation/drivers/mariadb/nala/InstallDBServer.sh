@@ -8,6 +8,7 @@ MARIADB_VERSION=""
 MARIADB_PORT="3306"
 BIND_ADDRESS="127.0.0.1"
 CLIENT_ONLY=0
+BYPASS_CACHE=0
 CONFIG_FILE="/etc/mysql/mariadb.conf.d/99-provisioning.cnf"
 
 while [ "$#" -gt 0 ]; do
@@ -16,8 +17,9 @@ while [ "$#" -gt 0 ]; do
         --port)         MARIADB_PORT="$2"; shift 2 ;;
         --bind-address) BIND_ADDRESS="$2"; shift 2 ;;
         --client-only)  CLIENT_ONLY=1; shift ;;
+        --bypass-cache) BYPASS_CACHE=1; shift ;;
         -h|--help)
-            echo "Usage: $0 [--version VERSION] [--port PORT] [--bind-address ADDRESS] [--client-only]"
+            echo "Usage: $0 [--version VERSION] [--port PORT] [--bind-address ADDRESS] [--client-only] [--bypass-cache]"
             exit 0
             ;;
         *)
@@ -66,7 +68,10 @@ else
     fi
 fi
 
-until "${NALA_WRAPPER}" --machine-type "${MACHINE_ROLE}" install -y ${PACKAGES}
+CACHE_ARGS=""
+[ "${BYPASS_CACHE}" -eq 1 ] && CACHE_ARGS="--bypass-cache"
+
+until "${NALA_WRAPPER}" ${CACHE_ARGS} --machine-type "${MACHINE_ROLE}" install -y ${PACKAGES}
 do
     echo "Package lock is busy. Retrying in 5 seconds..."
     sleep 5
@@ -99,3 +104,4 @@ done
 
 mariadb-admin ping --silent >/dev/null 2>&1 || { echo "ERROR: MariaDB failed to start" >&2; exit 1; }
 echo "MariaDB ready on ${BIND_ADDRESS}:${MARIADB_PORT} (installed: $(mariadb --version))"
+

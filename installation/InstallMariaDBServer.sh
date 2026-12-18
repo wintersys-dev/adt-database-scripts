@@ -1,6 +1,9 @@
 #!/bin/sh
 set -eu
 
+HOME="$(cat /home/homedir.dat 2>/dev/null)"
+NALA_WRAPPER="${HOME}/installation/nala_wrapper.sh"
+
 MARIADB_VERSION=""
 MARIADB_PORT="3306"
 BIND_ADDRESS="127.0.0.1"
@@ -26,9 +29,8 @@ done
 if [ -n "${MARIADB_VERSION}" ]; then
     MAJOR_MINOR="$(printf '%s' "${MARIADB_VERSION}" | cut -d. -f1,2)"
     wget -qO - https://mariadb.com | /bin/sh -s -- --mariadb-server-version="mariadb-${MAJOR_MINOR}" </dev/null
+    DEBIAN_FRONTEND=noninteractive nala update </dev/null
 fi
-
-DEBIAN_FRONTEND=noninteractive nala update </dev/null
 
 # 2. Try exact version first; fall back to major.minor series (e.g. 11.8.10 -> 11.8)
 if [ -n "${MARIADB_VERSION}" ]; then
@@ -39,18 +41,17 @@ if [ -n "${MARIADB_VERSION}" ]; then
         PKG_VER="$(apt-cache madison mariadb-server | awk -F'|' -v v="${MAJOR_MINOR}" '$2 ~ v {gsub(/^[ \t]+|[ \t]+$/, "", $2); print $2; exit}')"
     fi
     [ -n "${PKG_VER}" ] || { echo "ERROR: Neither ${MARIADB_VERSION} nor ${MAJOR_MINOR} found in repo" >&2; exit 1; }
-    until DEBIAN_FRONTEND=noninteractive nala install -y "mariadb-server=${PKG_VER}" "mariadb-client=${PKG_VER}" </dev/null
+    until "${NALA_WRAPPER}" --machine-type database install -y "mariadb-server=${PKG_VER}" "mariadb-client=${PKG_VER}"
     do
         echo "Package lock is busy. Retrying in 5 seconds..."
         sleep 5
     done
-    
 else
-    until  DEBIAN_FRONTEND=noninteractive nala install -y mariadb-server mariadb-client </dev/null
+    until "${NALA_WRAPPER}" --machine-type database install -y mariadb-server mariadb-client
     do
         echo "Package lock is busy. Retrying in 5 seconds..."
         sleep 5
-    done   
+    done
 fi
 
 # 3. Write port & bind-address override
@@ -74,5 +75,6 @@ done
 
 mariadb-admin ping --silent >/dev/null 2>&1 || { echo "ERROR: MariaDB failed to start" >&2; exit 1; }
 echo "MariaDB ready on ${BIND_ADDRESS}:${MARIADB_PORT} (installed: $(mariadb --version))"
+
 
 

@@ -104,3 +104,161 @@ driver_check_existing() {
 	[ ! -e "$CURRENT" ] && [ ! -L "$CURRENT" ] || die "Existing installation: $CURRENT"
 	[ ! -d "$RELEASE_DIR" ] || die "Existing release directory: $RELEASE_DIR"
 }
+
+# ==================================================
+# Acquire source tarball and verify SHA-256
+# ==================================================
+
+driver_acquire_software() {
+	ARCHIVE="postgresql-${RESOLVED_PG_FULL}.tar.gz"
+	BASE_URL=$("${PRINTF:-printf}" "%s://%s/pub/source/v%s" "$PG_SCHEME" "$FTP_HOST" "$RESOLVED_PG_FULL")
+	WORK_DIR="${TMP:-/tmp}"
+
+	if [ -n "${LOCAL_TARBALL_PATH:-}" ]; then
+		[ -f "$LOCAL_TARBALL_PATH" ] || die "Specified source tarball not found: $LOCAL_TARBALL_PATH"
+		"${CP:-cp}" "$LOCAL_TARBALL_PATH" "${WORK_DIR}/${ARCHIVE}"
+		return 0
+	fi
+
+	log "Downloading ${ARCHIVE} and SHA-256 manifest"
+	"${WGET:-wget}" --spider -q "${BASE_URL}/${ARCHIVE}" ||
+		die "Source archive not found on mirror: ${BASE_URL}/${ARCHIVE}"
+
+	"${WGET:-wget}" -q -O "${WORK_DIR}/${ARCHIVE}.sha256" "${BASE_URL}/${ARCHIVE}.sha256" ||
+		die "Failed to download ${ARCHIVE}.sha256"
+
+	EXPECTED_SHA="$("${AWK:-awk}" '{print $1; exit}' "${WORK_DIR}/${ARCHIVE}.sha256")"
+	[ -n "$EXPECTED_SHA" ] || die "SHA-256 checksum not found in ${ARCHIVE}.sha256"
+
+	"${WGET:-wget}" -q -O "${WORK_DIR}/${ARCHIVE}" "${BASE_URL}/${ARCHIVE}" ||
+		die "Failed to download ${ARCHIVE}"
+
+	"${PRINTF:-printf}" '%s  %s\n' "$EXPECTED_SHA" "${WORK_DIR}/${ARCHIVE}" | "${SHA256SUM:-sha256sum}" -c - ||
+		die "SHA-256 checksum verification failed for ${ARCHIVE}"
+}
+
+# ==================================================
+# Compile from source and initialize cluster
+# ==================================================
+
+driver_install_software() {
+	WORK_DIR="${TMP:-/tmp}"
+	SRC_DIR="${WORK_DIR}/postgresql-${RESOLVED_PG_FULL}"
+
+	log "Extracting source archive ${ARCHIVE}"
+	"${TAR:-tar}" -xzf "${WORK_DIR}/${ARCHIVE}" -C "$WORK_DIR" ||
+		die "Failed to extract ${ARCHIVE}"
+
+	[ -d "$SRC_DIR" ] || die "Extracted source directory not found: $SRC_DIR"
+
+	"${MKDIR:-mkdir}" -p "$RELEASES"
+
+	# Allow custom configure flags via PG_CONFIGURE_OPTS while keeping safe defaults
+	DEFAULT_OPTS="--prefix=${RELEASE_DIR} --with-openssl --with-readline --with-zlib"
+	EXTRA_OPTS="${PG_CONFIGURE_OPTS:-}"
+
+	log "Configuring PostgreSQL ${RESOLVED_PG_FULL} (jobs: ${BUILD_JOBS})"
+	(
+		cd "$SRC_DIR"
+		./configure $DEFAULT_OPTS $EXTRA_OPTS >/dev/null || exit 1
+		"$MAKE" -j"$BUILD_JOBS" world-bin >/dev/null || exit 1
+		"$MAKE" install-world-bin >/dev/null || exit 1
+	) || die "PostgreSQL source compilation failed"
+
+	"${CHOWN:-chown}" -R root:root "$RELEASE_DIR"
+	"${CHMOD:-chmod}" -R 755 "$BASE" "$RELEASES" "$RELEASE_DIR"
+	"${LN:-ln}" -sfn "$RELEASE_DIR" "$CURRENT"
+
+	if [ -d "${CURRENT}/lib" ]; then
+		"${PRINTF:-printf}" '%s\n' "${CURRENT}/lib" > /etc/ld.so.conf.d/postgresql.conf
+		"$LDCONFIG"
+	fi
+
+	# Link client and server binaries into standard system paths
+	for BIN in psql pg_isready pg_dump pg_dumpall pg_restore createdb dropdb createuser dropuser; do
+		[ -x "${CURRENT}/bin/${BIN}" ] && "${LN:-ln}" -sf "${CURRENT}/bin/${BIN}" "/usr/bin/${BIN}"
+	done
+
+	if [ "${CLIENT_ONLY:-0}" -eq 1 ]; then
+		return 0
+	fi
+
+	for SBIN in postgres pg_ctl initdb pg_basebackup pg_rewind; do
+		[ -x "${CURRENT}/bin/${SBIN}" ] && "${LN:-ln}" -sf "${CURRENT}/bin/${SBIN}" "/usr/sbin/${SBIN}"
+	done
+
+	# Ensure postgres system user and group exist
+	"$GETENT" group "$PG_USER" >/dev/null 2>&1 || "$GROUPADD" --system "$PG_USER"
+	if ! "${ID:-id}" "$PG_USER" >/dev/null 2>&1; then
+		"$USERADD" --system --gid "$PG_USER" --home-dir "$DATA_DIR" --shell /bin/sh "$PG_USER" ||
+			die "Failed to create system user ${PG_USER}"
+	fi
+
+	log "Initializing PostgreSQL ${RESOLVED_PG_FULL} cluster in ${DATA_DIR}"
+	"${MKDIR:-mkdir}" -p "$DATA_DIR"
+	"${CHOWN:-chown}" -R "${PG_USER}:${PG_USER}" "$DATA_DIR"
+	"${CHMOD:-chmod}" 700 "$DATA_DIR"
+
+	if [ ! -f "${DATA_DIR}/PG_VERSION" ]; then
+		"$SU" - "$PG_USER" -c "${CURRENT}/bin/initdb -D '${DATA_DIR}'" ||
+			die "Failed to initialize PostgreSQL cluster"
+	fi
+}
+# ==================================================
+# Backend configuration
+# ==================================================
+
+driver_configure_backend() {
+	[ "${CLIENT_ONLY:-0}" -eq 0 ] || return 0
+
+	PG_CONF="${DATA_DIR}/postgresql.conf"
+	PG_HBA="${DATA_DIR}/pg_hba.conf"
+
+	[ -f "$PG_CONF" ] || die "PostgreSQL configuration not found: $PG_CONF"
+
+	"${SED:-sed}" -i "s/^#\?listen_addresses.*/listen_addresses = '${BIND_ADDRESS}'/" "$PG_CONF"
+	"${SED:-sed}" -i "s/^#\?port.*/port = ${PG_PORT}/" "$PG_CONF"
+	"${SED:-sed}" -i "s/^#\?password_encryption.*/password_encryption = scram-sha-256/" "$PG_CONF"
+
+	if [ -f "$PG_HBA" ] && [ "$BIND_ADDRESS" != "127.0.0.1" ]; then
+		if ! "${GREP:-grep}" -q '10\.0\.0\.0/8' "$PG_HBA"; then
+			"${PRINTF:-printf}" 'host    all             all             10.0.0.0/8              scram-sha-256\n' >> "$PG_HBA"
+		fi
+	fi
+}
+
+# ==================================================
+# Service registration
+# ==================================================
+
+driver_register_services() {
+	[ "${CLIENT_ONLY:-0}" -eq 0 ] || return 0
+
+	log "Registering systemd service '${SERVICE_NAME}'"
+	DOC_URL=$("${PRINTF:-printf}" "%s://%s/docs/%s/" "$PG_SCHEME" "$DOCS_HOST" "$RESOLVED_PG_MAJOR")
+
+	"${CAT:-cat}" <<EOF > "/etc/systemd/system/${SERVICE_NAME}.service"
+[Unit]
+Description=PostgreSQL ${RESOLVED_PG_FULL} (Source Build)
+Documentation=${DOC_URL}
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=${PG_USER}
+Group=${PG_USER}
+Environment=PGDATA=${DATA_DIR}
+ExecStart=${CURRENT}/bin/postgres -D \${PGDATA}
+ExecReload=/bin/kill -HUP \$MAINPID
+KillMode=mixed
+KillSignal=SIGINT
+TimeoutSec=infinity
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+	"${CHMOD:-chmod}" 644 "/etc/systemd/system/${SERVICE_NAME}.service"
+}
+

@@ -23,6 +23,9 @@ elinks
 curl
 unzip
 gpg
+libaio1t64 
+libnuma1 
+libncurses6
 python3-systemd
 python3-dateutil
 libnet-ssleay-perl

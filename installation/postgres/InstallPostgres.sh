@@ -5,6 +5,19 @@ set -eu
 # PostgreSQL Pluggable Installer (nala)
 # ==================================================
 
+if [ -r /home/homedir.dat ]
+then
+	HOME="$(cat /home/homedir.dat)"
+	[ -r "${HOME}/utilities/config/Environment.sh" ] && . "${HOME}/utilities/config/Environment.sh"
+
+	if [ "${1}" = "-h" ] || [ "${1}" = "--help" ]
+	then
+		"${GREP:-grep}" '^#:' "$0" | "${CUT:-cut}" -c 4-
+		exit 0
+	fi
+
+fi
+
 DRIVER="nala"
 PG_VERSION=""
 PG_PORT="5432"
@@ -14,7 +27,7 @@ HOME="$(cat /home/homedir.dat 2>/dev/null || cat /home/buildhome.dat 2>/dev/null
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 DRIVER_DIR="${SCRIPT_DIR}/postgres_drivers"
 
-TMP="/tmp/postgres-install-$$"
+TMP="${HOME}/runtime/tmp/postgres-install-$$"
 
 ARCH=""
 PSQL_BIN=""

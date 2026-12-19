@@ -1,3 +1,7 @@
+#!/bin/sh
+
+set -eu
+
 NALA_WRAPPER="${HOME}/installation/nala_wrapper.sh"
 MARIADB_BIN="/usr/bin/mariadb"
 MARIADBD_BIN="/usr/sbin/mariadbd"

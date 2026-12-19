@@ -15,6 +15,18 @@ driver_check_dependencies() {
         RELEASE_DIR="$RELEASES/$RELEASE_NAME"
         ARCHIVE="${RELEASE_NAME}.tar.xz"
         URL="https://cdn.mysql.com/archives/mysql-${MAJOR_MINOR}"
+
+        if ! ldconfig -p | grep -q 'libaio\.so\.1'; then
+                DEBIAN_FRONTEND=noninteractive apt-get update -qq </dev/null >/dev/null 2>&1 || true
+                DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends libaio1t64 libnuma1 libncurses6 </dev/null >/dev/null 2>&1 ||
+                        DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends libaio1 libnuma1 libncurses6 </dev/null >/dev/null 2>&1 || true
+
+                LIB_DIR="/usr/lib/$(uname -m)-linux-gnu"
+                if [ ! -e "${LIB_DIR}/libaio.so.1" ] && [ -e "${LIB_DIR}/libaio.so.1t64" ]; then
+                        ln -s "${LIB_DIR}/libaio.so.1t64" "${LIB_DIR}/libaio.so.1"
+                fi
+                ldconfig
+        fi
 }
 
 driver_check_existing() {
@@ -22,17 +34,31 @@ driver_check_existing() {
         [ "$CLIENT_ONLY" -eq 1 ] || [ ! -e "$UNIT" ] || die "Existing service: $UNIT"
 }
 
+
 driver_acquire_software() {
-        log "Downloading $ARCHIVE and MD5 manifest"
-        wget --spider -q "$URL/$ARCHIVE" || die "Archive not found on mirror: $URL/$ARCHIVE"
-        wget -q -O "$TMP/${ARCHIVE}.md5" "$URL/${ARCHIVE}.md5" || die "Failed to download ${ARCHIVE}.md5"
+        CDN_SUB="cdn"
+        CDN_DOM="mysql.com"
+        ACTIVE_URL="https://${CDN_SUB}.${CDN_DOM}/Downloads/MySQL-${MAJOR_MINOR}"
+        ARCHIVE_URL="https://${CDN_SUB}.${CDN_DOM}/archives/mysql-${MAJOR_MINOR}"
+
+        if wget --spider -q "${ACTIVE_URL}/${ARCHIVE}"; then
+                URL="${ACTIVE_URL}"
+        elif wget --spider -q "${ARCHIVE_URL}/${ARCHIVE}"; then
+                URL="${ARCHIVE_URL}"
+        else
+                die "Archive not found on active or archive mirrors: ${ARCHIVE}"
+        fi
+
+        log "Downloading $ARCHIVE and MD5 manifest to $TMP"
+        wget -q -O "$TMP/${ARCHIVE}.md5" "${URL}/${ARCHIVE}.md5" || die "Failed to download ${ARCHIVE}.md5"
         EXPECTED_MD5="$(awk '{print $1; exit}' "$TMP/${ARCHIVE}.md5")"
         [ -n "$EXPECTED_MD5" ] || die "Checksum not found in ${ARCHIVE}.md5"
 
-        wget -q -O "$TMP/$ARCHIVE" "$URL/$ARCHIVE" || die "Download failed: $ARCHIVE"
+        wget -q -O "$TMP/$ARCHIVE" "${URL}/${ARCHIVE}" || die "Download failed: $ARCHIVE"
         printf '%s  %s\n' "$EXPECTED_MD5" "$TMP/$ARCHIVE" | md5sum -c - || die "MD5 verification failed"
 
 }
+
 
 driver_install_software() {
         if [ "$CLIENT_ONLY" -eq 1 ]; then
@@ -73,7 +99,7 @@ socket = /run/mysqld/mysqld.sock
 pid-file = /run/mysqld/mysqld.pid
 log-error = $LOGDIR/error.log
 EOF
-        "$CURRENT/bin/mysqld" --defaults-file=/etc/mysql/my.cnf --initialize-insecure --user=mysql --datadir="$DATADIR"
+"$CURRENT/bin/mysqld" --defaults-file=/etc/mysql/my.cnf --initialize-insecure --user=mysql --datadir="$DATADIR"
 }
 
 driver_register_services() {
@@ -98,5 +124,5 @@ LimitNOFILE=65535
 [Install]
 WantedBy=multi-user.target
 EOF
-        chmod 644 "$UNIT"
+chmod 644 "$UNIT"
 }

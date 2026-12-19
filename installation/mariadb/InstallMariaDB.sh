@@ -45,7 +45,7 @@ GROUPADD="${GROUPADD:-$(command -v groupadd 2>/dev/null || "${PRINTF:-printf}" '
 USERADD="${USERADD:-$(command -v useradd 2>/dev/null || "${PRINTF:-printf}" '/usr/sbin/useradd')}"
 JOURNALCTL="${JOURNALCTL:-$(command -v journalctl 2>/dev/null || "${PRINTF:-printf}" '/usr/bin/journalctl')}"
 
-DRIVER="tarball"
+DRIVER="nala"
 MARIADB_VERSION=""
 MARIADB_PORT="3306"
 BIND_ADDRESS="127.0.0.1"
@@ -73,7 +73,7 @@ usage() {
 Usage: $0 [--driver tarball|nala|source] [--version VERSION] [OPTIONS]
 
 Optional:
-  --driver DRIVER         Installation backend: tarball, nala, source (default: tarball)
+  --driver DRIVER         Installation backend: tarball, nala, source (default: nala)
   --version VERSION       MariaDB version (required for tarball, optional for nala)
   --port PORT             MariaDB port (default: 3306)
   --bind-address ADDRESS  Bind address (default: 127.0.0.1)

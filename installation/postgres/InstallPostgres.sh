@@ -53,7 +53,7 @@ BYPASS_CACHE=0
 SERVICE_NAME="postgresql"
 
 SCRIPT_DIR="$(cd "$("${DIRNAME:-dirname}" "$0")" && "${PWD:-pwd}")"
-DRIVER_DIR="${SCRIPT_DIR}/postgres_drivers"
+DRIVER_DIR="${SCRIPT_DIR}/drivers"
 
 TMP="${HOME}/runtime/tmp/postgres-install-$$"
 

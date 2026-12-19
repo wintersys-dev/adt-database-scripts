@@ -9,6 +9,10 @@
 
 #snapd
 ca-certificates
+libreadline-dev 
+acl 
+wget 
+coreutils
 #clamav
 #clamav-daemon
 #clamav-freshclam

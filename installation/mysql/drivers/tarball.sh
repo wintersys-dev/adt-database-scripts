@@ -16,17 +16,11 @@ driver_check_dependencies() {
         ARCHIVE="${RELEASE_NAME}.tar.xz"
         URL="https://cdn.mysql.com/archives/mysql-${MAJOR_MINOR}"
 
-        if ! ldconfig -p | grep -q 'libaio\.so\.1'; then
-                DEBIAN_FRONTEND=noninteractive apt-get update -qq </dev/null >/dev/null 2>&1 || true
-                DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends libaio1t64 libnuma1 libncurses6 </dev/null >/dev/null 2>&1 ||
-                        DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends libaio1 libnuma1 libncurses6 </dev/null >/dev/null 2>&1 || true
-
-                LIB_DIR="/usr/lib/$(uname -m)-linux-gnu"
-                if [ ! -e "${LIB_DIR}/libaio.so.1" ] && [ -e "${LIB_DIR}/libaio.so.1t64" ]; then
-                        ln -s "${LIB_DIR}/libaio.so.1t64" "${LIB_DIR}/libaio.so.1"
-                fi
-                ldconfig
+        LIB_DIR="/usr/lib/$(uname -m)-linux-gnu"
+        if [ ! -e "${LIB_DIR}/libaio.so.1" ] && [ -e "${LIB_DIR}/libaio.so.1t64" ]; then
+                ln -s "${LIB_DIR}/libaio.so.1t64" "${LIB_DIR}/libaio.so.1"
         fi
+        ldconfig
 }
 
 driver_check_existing() {

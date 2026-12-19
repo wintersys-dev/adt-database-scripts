@@ -10,7 +10,6 @@ PG_VERSION=""
 PG_PORT="5432"
 BIND_ADDRESS="127.0.0.1"
 CLIENT_ONLY=0
-BYPASS_CACHE=0
 
 HOME="$(cat /home/homedir.dat 2>/dev/null || cat /home/buildhome.dat 2>/dev/null || echo /root)"
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -33,7 +32,6 @@ Optional:
   --port PORT             PostgreSQL port (default: 5432)
   --bind-address ADDRESS  Bind address (default: 127.0.0.1)
   --client-only           Install PostgreSQL client binaries only (no server/cluster)
-  --bypass-cache          Skip reading from S3 software-cache and download fresh
   -h, --help              Show help
 EOF
 }

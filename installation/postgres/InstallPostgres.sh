@@ -52,8 +52,7 @@ CLIENT_ONLY=0
 BYPASS_CACHE=0
 SERVICE_NAME="postgresql"
 
-SCRIPT_DIR="$(cd "$("${DIRNAME:-dirname}" "$0")" && "${PWD:-pwd}")"
-DRIVER_DIR="${SCRIPT_DIR}/drivers"
+DRIVER_DIR="${HOME}/installation/postgres/drivers"
 
 TMP="${HOME}/runtime/tmp/postgres-install-$$"
 
@@ -72,7 +71,6 @@ Optional:
   --port PORT             PostgreSQL port (default: 5432)
   --bind-address ADDRESS  Bind address (default: 127.0.0.1)
   --client-only           Install PostgreSQL client utilities only
-  --bypass-cache          Bypass local package cache
   -h, --help              Show help
 EOF
 }

@@ -6,7 +6,7 @@
 #: Date:        19/12/2026
 #: Version:     1.0
 #:
-#: Usage:       InstallMariaDB.sh [--driver tarball|nala] [--version VERSION] [OPTIONS]
+#: Usage:       InstallMariaDB.sh [--driver tarball|nala|source] [--version VERSION] [OPTIONS]
 ###################################################################################
 # License Agreement:
 # This file is part of The Wintersys Agile Deployment Toolkit.

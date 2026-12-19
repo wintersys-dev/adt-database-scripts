@@ -51,7 +51,6 @@ MYSQL_VERSION=""
 MYSQL_PORT="3306"
 BIND_ADDRESS="127.0.0.1"
 CLIENT_ONLY=0
-BYPASS_CACHE=0
 
 DRIVER_DIR="${HOME}/installation/mysql/drivers"
 
@@ -66,7 +65,6 @@ ARCH=""
 MYSQL_BIN=""
 MYSQLD_BIN=""
 MYSQLADMIN_BIN=""
-CACHE_UPLOAD_PID=""
 
 usage() {
 	"${CAT:-cat}" <<EOF
@@ -78,7 +76,6 @@ Optional:
   --port PORT             MySQL port (default: 3306)
   --bind-address ADDRESS  Bind address (default: 127.0.0.1)
   --client-only           Install MySQL client binaries only (no server/daemon)
-  --bypass-cache          Bypass local package cache
   -h, --help              Show help
 EOF
 }
@@ -86,10 +83,6 @@ EOF
 die() { "${PRINTF:-printf}" "ERROR: %s\n" "$*" >&2; exit 1; }
 log() { "${PRINTF:-printf}" "\n==> %s\n" "$*"; }
 
-cleanup() {
-	[ -n "$CACHE_UPLOAD_PID" ] && wait "$CACHE_UPLOAD_PID" 2>/dev/null || true
-	"${RM:-rm}" -rf "$TMP"
-}
 
 validate_arguments() {
 	while [ "$#" -gt 0 ]; do
@@ -99,7 +92,6 @@ validate_arguments() {
 			--port)         [ "$#" -ge 2 ] || die "Missing port argument."; MYSQL_PORT="$2"; shift 2 ;;
 			--bind-address) [ "$#" -ge 2 ] || die "Missing bind-address argument."; BIND_ADDRESS="$2"; shift 2 ;;
 			--client-only)  CLIENT_ONLY=1; shift ;;
-			--bypass-cache) BYPASS_CACHE=1; shift ;;
 			-h|--help)      usage; exit 0 ;;
 			*)              usage >&2; die "Unknown argument: $1" ;;
 		esac

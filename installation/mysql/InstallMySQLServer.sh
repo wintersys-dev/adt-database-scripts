@@ -74,7 +74,7 @@ usage() {
 Usage: $0 [--driver tarball|nala] [--version VERSION] [OPTIONS]
 
 Optional:
-  --driver DRIVER         Installation backend: tarball, nala (default: tarball)
+  --driver DRIVER         Installation backend: tarball, nala, source (default: tarball)
   --version VERSION       Oracle MySQL version (e.g. 8.4.4; required for tarball)
   --port PORT             MySQL port (default: 3306)
   --bind-address ADDRESS  Bind address (default: 127.0.0.1)
@@ -108,7 +108,7 @@ validate_arguments() {
 
 	case "$DRIVER" in
 		tarball|nala) ;;
-		*) die "Unsupported driver: $DRIVER (expected: tarball, nala)" ;;
+		*) die "Unsupported driver: $DRIVER (expected: tarball, nala, source)" ;;
 	esac
 
 	if [ -n "$MYSQL_VERSION" ]; then

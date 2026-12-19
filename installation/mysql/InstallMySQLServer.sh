@@ -13,7 +13,7 @@ CLIENT_ONLY=0
 
 HOME="$(cat /home/homedir.dat 2>/dev/null || cat /home/buildhome.dat 2>/dev/null || echo /root)"
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-DRIVER_DIR="${SCRIPT_DIR}/mysql_drivers"
+DRIVER_DIR="${SCRIPT_DIR}/drivers"
 
 DATADIR="/var/lib/mysql"
 LOGDIR="/var/log/mysql"

@@ -22,22 +22,6 @@ driver_check_existing() {
 }
 
 driver_acquire_software() {
-        DS_OPS=""
-        [ -d "$HOME/providerscripts/datastore" ] && DS_OPS="$HOME/providerscripts/datastore"
-        [ -z "$DS_OPS" ] && [ -d "$HOME/services/datastore/operations" ] && DS_OPS="$HOME/services/datastore/operations"
-
-        if [ -n "$DS_OPS" ] && [ -x "$DS_OPS/GetFromDatastore.sh" ]; then
-                "$DS_OPS/MountDatastore.sh" "software-cache" distributed >/dev/null 2>&1 || true
-
-                if [ "$BYPASS_CACHE" -eq 0 ]; then
-                        if "$DS_OPS/GetFromDatastore.sh" "software-cache" "$ARCHIVE" "$TMP" >/dev/null 2>&1 && [ -s "$TMP/$ARCHIVE" ]; then
-                                log "S3 cache HIT: $ARCHIVE"
-                                return 0
-                        fi
-                else
-                        log "Bypassing S3 cache read (--bypass-cache)"
-                fi
-        fi
 
         log "Downloading $ARCHIVE and sha256sums.txt"
         wget --spider -q "$URL/$ARCHIVE" || die "Archive not found on mirror: $URL/$ARCHIVE"
@@ -48,15 +32,6 @@ driver_acquire_software() {
         wget -q -O "$TMP/$ARCHIVE" "$URL/$ARCHIVE" || die "Download failed: $ARCHIVE"
         printf '%s  %s\n' "$EXPECTED_SHA" "$TMP/$ARCHIVE" | sha256sum -c - || die "SHA256 verification failed"
 
-        # Strictly write-once: only upload if the object does not already exist in S3
-        if [ -n "$DS_OPS" ] && [ -x "$DS_OPS/PutToDatastore.sh" ]; then
-                mkdir -p "$TMP/probe"
-                if ! "$DS_OPS/GetFromDatastore.sh" "software-cache" "$ARCHIVE" "$TMP/probe" >/dev/null 2>&1 || [ ! -s "$TMP/probe/$ARCHIVE" ]; then
-                        "$DS_OPS/PutToDatastore.sh" "software-cache" "$TMP/$ARCHIVE" root distributed no >/dev/null 2>&1 &
-                        CACHE_UPLOAD_PID=$!
-                fi
-                rm -rf "$TMP/probe"
-        fi
 }
 
 driver_install_software() {

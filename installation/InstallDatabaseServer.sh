@@ -56,24 +56,23 @@ then
 fi
 
 check_config_value_script="${HOME}/utilities/config/CheckConfigValue.sh"
-install_maria_db_server_script="${HOME}/installation/drivers/mariadb/${driver}/InstallDBServer.sh"
+install_maria_db_server_script="${HOME}/installation/mariadb/InstallMariaDB.sh"
 install_my_sql_server_script="${HOME}/installation/InstallMySQLServer.sh"
 install_postgres_script="${HOME}/installation/InstallPostgres.sh"
 initialise_database_script="${HOME}/services/database/InitialiseDatabase.sh"
 install_application_db_script="${HOME}/application/InstallApplicationDB.sh"
-purge_maria_db_server_script="${HOME}/installation/drivers/mariadb/PurgeMaria.sh"
+purge_maria_db_server_script="${HOME}/installation/mariadb/PurgeMaria.sh"
+purge_mysql_db_server_script="${HOME}/installation/mysql/PurgeMySQLDB.sh"
+purge_postgres_db_server_script="${HOME}/installation/mysql/PurgePostgresDB.sh"
+
+
 
 
 
 if [ "$("${check_config_value_script}" DATABASEINSTALLATIONTYPE:DBaaS)" = "0" ] && [ "$("${check_config_value_script}" DATABASEINSTALLATIONTYPE:Maria)" = "1" ]
 then
-        install_log="${HOME}/logs/installation/mariadb_install-$(${DATE} | ${SED} 's/ //g')"
         "${purge_maria_db_server_script}" --remove-data
-
-        
-     #   "${install_maria_db_server_script}" --version 11.8.10 --port 2035 --bind-address 0.0.0.0 >>${install_log} 2>&1
-        ${HOME}/installation/mariadb/PurgeMariaDB.sh 
-        ${HOME}/installation/mariadb/InstallMariaDB.sh --driver tarball --version 11.8.10 --port 2035 --bind-address 0.0.0.0 
+        "${install_maria_db_server_script}" --driver tarball --version 11.8.10 --port 2035 --bind-address 0.0.0.0 
         
         #--bypass-cache #beware of billing if you switch on cache
 #./InstallMariaDB.sh --driver nala    --version 11.8.10 --port 2035 --bind-address 0.0.0.0
@@ -84,14 +83,23 @@ fi
 
 if [ "$("${check_config_value_script}" DATABASEINSTALLATIONTYPE:DBaaS)" = "0" ] && [ "$("${check_config_value_script}" DATABASEINSTALLATIONTYPE:MySQL)" = "1" ]
 then
-        install_log="${HOME}/logs/installation/mysql_install-$(${DATE} | ${SED} 's/ //g')"
-        "${install_my_sql_server_script}" >>${install_log} 2>&1
+
+        "${purge_mysql_db_server_script}" --remove-data
+
+        "${install_mysql_db_server_script}" --driver tarball --version 9.7.4 --port 2035 --bind-address 0.0.0.0
+
+
 fi
 
 if [ "$("${check_config_value_script}" DATABASEINSTALLATIONTYPE:DBaaS)" = "0" ] && [ "$("${check_config_value_script}" DATABASEINSTALLATIONTYPE:Postgres)" = "1" ]
 then
-        install_log="${HOME}/installation/logs/postgres_install-$(${DATE} | ${SED} 's/ //g')"
-        "${install_postgres_script}" >>${install_log} 2>&1 
+        "${purge_postgres_db_server_script}" --remove data
+        #there's no tarball for postgres
+         "${install_postgres_db_server_script}" nala--version 17 --port 5432 --bind-address 0.0.0.0
+     
+#./InstallPostgres.sh --driver nala    --version 17   --port 5432 --bind-address 0.0.0.0
+#./InstallPostgres.sh --driver tarball --version 17.4 --client-only
+
 fi
 
 "${initialise_database_script}"

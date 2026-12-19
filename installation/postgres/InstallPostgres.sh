@@ -6,7 +6,7 @@
 #: Date:        19/12/2026
 #: Version:     1.0
 #:
-#: Usage:       InstallPostgres.sh [--driver nala|percona] [--version VERSION] [OPTIONS]
+#: Usage:       InstallPostgres.sh [--driver nala|tarball|source] [--version VERSION] [OPTIONS]
 ###################################################################################
 # License Agreement:
 # This file is part of The Wintersys Agile Deployment Toolkit.
@@ -67,7 +67,7 @@ usage() {
 Usage: $0 [--driver nala|percona] [--version VERSION] [OPTIONS]
 
 Optional:
-  --driver DRIVER         Installation backend: nala or percona (default: nala)
+  --driver DRIVER         Installation backend: nala tarball or source (default: nala)
   --version VERSION       PostgreSQL major version (e.g. 17 or 18; defaults to driver default)
   --port PORT             PostgreSQL port (default: 5432)
   --bind-address ADDRESS  Bind address (default: 127.0.0.1)
@@ -96,8 +96,8 @@ validate_arguments() {
 	done
 
 	case "$DRIVER" in
-		nala|percona) ;;
-		*) die "Unsupported driver: $DRIVER (expected: nala or percona)" ;;
+		nala|tarball|source) ;;
+		*) die "Unsupported driver: $DRIVER (expected: nala tarball or source)" ;;
 	esac
 
 	if [ -n "$PG_VERSION" ]; then

@@ -80,10 +80,10 @@ validate_arguments() {
         esac
         [ "${#MYSQL_PORT}" -le 5 ] && [ "$MYSQL_PORT" -le 65535 ] || die "Port must be between 1 and 65535."
 
-        case "$BIND_ADDRESS" in
-                ""|*[!0123456789abcdefABCDEF:.]*) die "Invalid bind address." ;;
-        esac
-}
+                case "$BIND_ADDRESS" in
+                        ""|*[!0123456789abcdefABCDEF:.]*) die "Invalid bind address." ;;
+                esac
+        }
 
 check_environment() {
         [ "$(id -u)" -eq 0 ] || die "Run as root."
@@ -153,7 +153,7 @@ socket = /run/mysqld/mysqld.sock
 !includedir $CONFIGDIR/conf.d/
 !includedir $CONFIGDIR/mysql.conf.d/
 EOF
-                ln -sfn "$CONFIGDIR/my.cnf" /etc/my.cnf
+ln -sfn "$CONFIGDIR/my.cnf" /etc/my.cnf
         fi
 
         [ "$CLIENT_ONLY" -eq 0 ] || return 0
@@ -169,7 +169,7 @@ local-infile = 0
 skip-name-resolve = 1
 EOF
 
-        driver_configure_backend
+driver_configure_backend
 }
 
 apply_permissions() {

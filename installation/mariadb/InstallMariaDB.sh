@@ -70,10 +70,10 @@ CACHE_UPLOAD_PID=""
 
 usage() {
 	"${CAT:-cat}" <<EOF
-Usage: $0 [--driver tarball|nala] [--version VERSION] [OPTIONS]
+Usage: $0 [--driver tarball|nala|source] [--version VERSION] [OPTIONS]
 
 Optional:
-  --driver DRIVER         Installation backend: tarball, nala (default: tarball)
+  --driver DRIVER         Installation backend: tarball, nala, source (default: tarball)
   --version VERSION       MariaDB version (required for tarball, optional for nala)
   --port PORT             MariaDB port (default: 3306)
   --bind-address ADDRESS  Bind address (default: 127.0.0.1)
@@ -106,8 +106,8 @@ validate_arguments() {
 	done
 
 	case "$DRIVER" in
-		tarball|nala) ;;
-		*) die "Unsupported driver: $DRIVER (expected: tarball, nala)" ;;
+		tarball|nala|source) ;;
+		*) die "Unsupported driver: $DRIVER (expected: tarball, nala. source)" ;;
 	esac
 
 	if [ -n "$MARIADB_VERSION" ]; then

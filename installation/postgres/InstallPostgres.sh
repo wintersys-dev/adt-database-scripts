@@ -64,7 +64,7 @@ RESOLVED_PG_MAJOR=""
 
 usage() {
 	"${CAT:-cat}" <<EOF
-Usage: $0 [--driver nala|percona] [--version VERSION] [OPTIONS]
+Usage: $0 [--driver nala|tarball|source] [--version VERSION] [OPTIONS]
 
 Optional:
   --driver DRIVER         Installation backend: nala tarball or source (default: nala)

@@ -43,8 +43,7 @@ driver_check_dependencies() {
         MAJOR_MINOR="8.4"
         [ -n "$MYSQL_VERSION" ] && MAJOR_MINOR="$(printf '%s' "$MYSQL_VERSION" | cut -d. -f1,2)"
 
-        REPO_SERIES="mysql-${MAJOR_MINOR}"
-        [ "$MAJOR_MINOR" = "8.4" ] && REPO_SERIES="mysql-8.4-lts"
+        REPO_SERIES="mysql-${MAJOR_MINOR}-lts"
 }
 
 # ==================================================
@@ -91,27 +90,27 @@ driver_acquire_software() {
                 ACTUAL_FINGERPRINT="$(
                         gpg --show-keys --with-colons "$TMP/mysql-archive-key.asc" |
                                 awk -F: '$1 == "fpr" { print $10; exit }'
-                )"
+                        )"
 
-                [ "$ACTUAL_FINGERPRINT" = "$EXPECTED_KEY_FINGERPRINT" ] ||
-                        die "Oracle MySQL signing key fingerprint mismatch"
+                        [ "$ACTUAL_FINGERPRINT" = "$EXPECTED_KEY_FINGERPRINT" ] ||
+                                die "Oracle MySQL signing key fingerprint mismatch"
 
-                gpg --dearmor --yes -o "$TMP/mysql-archive-keyring.gpg" "$TMP/mysql-archive-key.asc" ||
-                        die "Failed to generate Oracle MySQL keyring"
+                        gpg --dearmor --yes -o "$TMP/mysql-archive-keyring.gpg" "$TMP/mysql-archive-key.asc" ||
+                                die "Failed to generate Oracle MySQL keyring"
 
-                install -m 644 "$TMP/mysql-archive-keyring.gpg" "$KEYRING"
+                        install -m 644 "$TMP/mysql-archive-keyring.gpg" "$KEYRING"
 
-                printf 'deb [signed-by=%s] %s %s %s\n' \
-                        "$KEYRING" "$REPO_URL" "$OS_CODENAME" "$REPO_SERIES" > /etc/apt/sources.list.d/mysql.list
+                        printf 'deb [signed-by=%s] %s %s %s\n' \
+                                "$KEYRING" "$REPO_URL" "$OS_CODENAME" "$REPO_SERIES" > /etc/apt/sources.list.d/mysql.list
 
-                log "Updating package repositories"
-                DEBIAN_FRONTEND=noninteractive nala update </dev/null ||
-                        die "Failed to update Nala repositories"
+                        log "Updating package repositories"
+                        DEBIAN_FRONTEND=noninteractive nala update </dev/null ||
+                                die "Failed to update Nala repositories"
         fi
 
         apt-cache madison "$LOOKUP" | grep -q . ||
                 die "No packages available for $LOOKUP in Oracle repository"
-}
+        }
 
 
 # ==================================================
@@ -127,46 +126,46 @@ driver_install_software() {
                 PKG_VER="$(
                         apt-cache madison "$LOOKUP" |
                                 awk -F'|' -v v="$MYSQL_VERSION" '
-                                        {
-                                                gsub(/^[ \t]+|[ \t]+$/, "", $2)
-                                                if (index($2, v "-") == 1) {
-                                                        print $2
-                                                        exit
-                                                }
-                                        }
-                                '
-                )"
+                        {
+                                gsub(/^[ \t]+|[ \t]+$/, "", $2)
+                                if (index($2, v "-") == 1) {
+                                        print $2
+                                        exit
+                                }
+                }
+        '
+        )"
 
-                if [ -z "$PKG_VER" ]; then
-                        PKG_VER="$(
-                                apt-cache madison "$LOOKUP" |
-                                        awk -F'|' -v v="$MAJOR_MINOR" '
-                                                {
-                                                        gsub(/^[ \t]+|[ \t]+$/, "", $2)
-                                                        if (index($2, v ".") == 1) {
-                                                                print $2
-                                                                exit
-                                                        }
-                                                }
-                                        '
-                        )"
-                fi
+        if [ -z "$PKG_VER" ]; then
+                PKG_VER="$(
+                        apt-cache madison "$LOOKUP" |
+                                awk -F'|' -v v="$MAJOR_MINOR" '
+                        {
+                                gsub(/^[ \t]+|[ \t]+$/, "", $2)
+                                if (index($2, v ".") == 1) {
+                                        print $2
+                                        exit
+                                }
+                }
+        '
+        )"
+        fi
 
-                [ -n "$PKG_VER" ] || die "Version $MYSQL_VERSION not found in Oracle MySQL repository"
+        [ -n "$PKG_VER" ] || die "Version $MYSQL_VERSION not found in Oracle MySQL repository"
 
-                log "Selected MySQL package version: $PKG_VER"
+        log "Selected MySQL package version: $PKG_VER"
 
-                if [ "$CLIENT_ONLY" -eq 1 ]; then
-                        PKGS="mysql-community-client=$PKG_VER"
-                else
-                        PKGS="mysql-community-server=$PKG_VER mysql-community-client=$PKG_VER"
-                fi
+        if [ "$CLIENT_ONLY" -eq 1 ]; then
+                PKGS="mysql-community-client=$PKG_VER"
         else
-                if [ "$CLIENT_ONLY" -eq 1 ]; then
-                        PKGS="mysql-community-client"
-                else
-                        PKGS="mysql-community-server mysql-community-client"
-                fi
+                PKGS="mysql-community-server=$PKG_VER mysql-community-client=$PKG_VER"
+        fi
+else
+        if [ "$CLIENT_ONLY" -eq 1 ]; then
+                PKGS="mysql-community-client"
+        else
+                PKGS="mysql-community-server mysql-community-client"
+        fi
         fi
 
         if [ "$CLIENT_ONLY" -eq 0 ]; then
@@ -179,7 +178,7 @@ driver_install_software() {
         NALA_ARGS=""
         [ "${BYPASS_CACHE:-0}" -eq 1 ] && NALA_ARGS="--bypass-cache"
 
-        "$NALA_WRAPPER" --machine-type "$ROLE" $NALA_ARGS install -y $PKGS
+        "$NALA_WRAPPER" $NALA_ARGS install -y $PKGS
 }
 
 # ==================================================

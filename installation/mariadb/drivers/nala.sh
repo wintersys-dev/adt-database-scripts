@@ -51,7 +51,7 @@ driver_install_software() {
         NALA_ARGS=""
         [ "${BYPASS_CACHE:-0}" -eq 1 ] && NALA_ARGS="--bypass-cache"
 
-        "$NALA_WRAPPER" --machine-type "$ROLE" $NALA_ARGS install -y $PKGS
+        "$NALA_WRAPPER"  $NALA_ARGS install -y $PKGS
 }
 
 driver_configure_backend() { :; }

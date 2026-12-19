@@ -11,10 +11,8 @@ driver_check_dependencies() {
 
         if [ "$CLIENT_ONLY" -eq 1 ]; then
                 LOOKUP="mariadb-client"
-                ROLE="webserver"
         else
                 LOOKUP="mariadb-server"
-                ROLE="database"
         fi
 
         MAJOR_MINOR=""

@@ -5,6 +5,19 @@ set -eu
 # MariaDB Pluggable Installer (tarball | nala)
 # ==================================================
 
+if [ -r /home/homedir.dat ]
+then
+	HOME="$(cat /home/homedir.dat)"
+	[ -r "${HOME}/utilities/config/Environment.sh" ] && . "${HOME}/utilities/config/Environment.sh"
+
+	if [ "${1}" = "-h" ] || [ "${1}" = "--help" ]
+	then
+		"${GREP:-grep}" '^#:' "$0" | "${CUT:-cut}" -c 4-
+		exit 0
+	fi
+
+fi
+
 DRIVER="tarball"
 MARIADB_VERSION=""
 MARIADB_PORT="3306"
@@ -21,7 +34,7 @@ LOGDIR="/var/log/mysql"
 CONFIGDIR="/etc/mysql"
 CONFIG_FILE="${CONFIGDIR}/mariadb.conf.d/99-provisioning.cnf"
 UNIT="/etc/systemd/system/mariadb.service"
-TMP="/tmp/mariadb-install-$$"
+TMP="${HOME}/runtime/tmp/mariadb-install-$$"
 
 ARCH=""
 MARIADB_BIN=""

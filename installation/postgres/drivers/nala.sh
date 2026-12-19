@@ -1,3 +1,16 @@
+if [ -r /home/homedir.dat ]
+then
+	HOME="$(cat /home/homedir.dat)"
+	[ -r "${HOME}/utilities/config/Environment.sh" ] && . "${HOME}/utilities/config/Environment.sh"
+
+	if [ "${1}" = "-h" ] || [ "${1}" = "--help" ]
+	then
+		"${GREP:-grep}" '^#:' "$0" | "${CUT:-cut}" -c 4-
+		exit 0
+	fi
+
+fi
+
 NALA_WRAPPER="${HOME}/installation/nala_wrapper.sh"
 
 PSQL_BIN="/usr/bin/psql"

@@ -20,7 +20,7 @@ LOGDIR="/var/log/mysql"
 CONFIGDIR="/etc/mysql"
 CONFIG_FILE="${CONFIGDIR}/mysql.conf.d/99-provisioning.cnf"
 UNIT="/etc/systemd/system/mysql.service"
-TMP="/tmp/mysql-install-$$"
+TMP="${HOME}/runtime/tmp/mysql-install-$$"
 
 ARCH=""
 MYSQL_BIN=""
@@ -58,7 +58,6 @@ validate_arguments() {
                         --port)         [ "$#" -ge 2 ] || die "Missing port argument."; MYSQL_PORT="$2"; shift 2 ;;
                         --bind-address) [ "$#" -ge 2 ] || die "Missing bind-address argument."; BIND_ADDRESS="$2"; shift 2 ;;
                         --client-only)  CLIENT_ONLY=1; shift ;;
-                        --bypass-cache) BYPASS_CACHE=1; shift ;;
                         -h|--help)      usage; exit 0 ;;
                         *)              usage >&2; die "Unknown argument: $1" ;;
                 esac
@@ -143,6 +142,10 @@ install_software()  { driver_install_software; }
 configure_software() {
         log "Writing shared MySQL configuration"
         mkdir -p "$CONFIGDIR/conf.d" "$CONFIGDIR/mysql.conf.d"
+
+        mkdir -p "$DATADIR" "$LOGDIR"
+        chown -R mysql:mysql "$DATADIR" "$LOGDIR"
+        chmod 750 "$DATADIR" "$LOGDIR"
 
         if [ "$DRIVER" != "nala" ]; then
                 cat > "$CONFIGDIR/my.cnf" <<EOF

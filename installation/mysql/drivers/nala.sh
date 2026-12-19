@@ -34,10 +34,8 @@ driver_check_dependencies() {
 
         if [ "$CLIENT_ONLY" -eq 1 ]; then
                 LOOKUP="mysql-community-client"
-                ROLE="webserver"
         else
                 LOOKUP="mysql-community-server"
-                ROLE="database"
         fi
 
         MAJOR_MINOR="8.4"

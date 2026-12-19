@@ -71,7 +71,7 @@ CACHE_UPLOAD_PID=""
 
 usage() {
 	"${CAT:-cat}" <<EOF
-Usage: $0 [--driver tarball|nala] [--version VERSION] [OPTIONS]
+Usage: $0 [--driver tarball|nala|source] [--version VERSION] [OPTIONS]
 
 Optional:
   --driver DRIVER         Installation backend: tarball, nala, source (default: tarball)
@@ -107,7 +107,7 @@ validate_arguments() {
 	done
 
 	case "$DRIVER" in
-		tarball|nala) ;;
+		tarball|nala|source) ;;
 		*) die "Unsupported driver: $DRIVER (expected: tarball, nala, source)" ;;
 	esac
 

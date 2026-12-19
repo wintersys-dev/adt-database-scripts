@@ -55,7 +55,7 @@ install_mysql_server_script="${HOME}/installation/mysql/InstallMySQLServer.sh"
 install_postgres_script="${HOME}/installation/postgres/InstallPostgres.sh"
 initialise_database_script="${HOME}/services/database/InitialiseDatabase.sh"
 install_application_db_script="${HOME}/application/InstallApplicationDB.sh"
-purge_maria_db_server_script="${HOME}/installation/mariadb/PurgeMaria.sh"
+purge_maria_db_server_script="${HOME}/installation/mariadb/PurgeMariaDB.sh"
 purge_mysql_db_server_script="${HOME}/installation/mysql/PurgeMySQLDB.sh"
 purge_postgres_db_server_script="${HOME}/installation/postgres/PurgePostgresDB.sh"
 

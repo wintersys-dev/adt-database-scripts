@@ -49,7 +49,6 @@ PG_VERSION=""
 PG_PORT="5432"
 BIND_ADDRESS="127.0.0.1"
 CLIENT_ONLY=0
-BYPASS_CACHE=0
 SERVICE_NAME="postgresql"
 
 DRIVER_DIR="${HOME}/installation/postgres/drivers"
@@ -87,7 +86,6 @@ validate_arguments() {
 			--port)         [ "$#" -ge 2 ] || die "Missing port argument."; PG_PORT="$2"; shift 2 ;;
 			--bind-address) [ "$#" -ge 2 ] || die "Missing bind-address argument."; BIND_ADDRESS="$2"; shift 2 ;;
 			--client-only)  CLIENT_ONLY=1; shift ;;
-			--bypass-cache) BYPASS_CACHE=1; shift ;;
 			-h|--help)      usage; exit 0 ;;
 			*)              usage >&2; die "Unknown argument: $1" ;;
 		esac

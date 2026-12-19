@@ -53,8 +53,7 @@ BIND_ADDRESS="127.0.0.1"
 CLIENT_ONLY=0
 BYPASS_CACHE=0
 
-SCRIPT_DIR="$(cd "$("${DIRNAME:-dirname}" "$0")" && "${PWD:-pwd}")"
-DRIVER_DIR="${SCRIPT_DIR}/drivers"
+DRIVER_DIR="${HOME}/installation/mysql/drivers"
 
 DATADIR="/var/lib/mysql"
 LOGDIR="/var/log/mysql"

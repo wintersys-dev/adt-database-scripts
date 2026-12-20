@@ -6,6 +6,8 @@
 #: Date:        19/12/2026
 #: Version:     1.0
 #:
+#: Requires:    wget ca-certificates xz-utils libnuma1 libncurses6 libaio1t64
+#:
 #: Usage:       . "${HOME}/installation/mysql/drivers/tarball.sh"
 ###################################################################################
 # License Agreement:

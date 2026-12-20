@@ -57,12 +57,12 @@ JOURNALCTL="${JOURNALCTL:-$(command -v journalctl 2>/dev/null || "${PRINTF:-prin
 
 DRIVER="nala"
 MYSQL_VERSION=""
+MYSQL_RELEASE_TRACK=""
 MYSQL_PORT="3306"
 BIND_ADDRESS="127.0.0.1"
 CLIENT_ONLY=0
 
 DRIVER_DIR="${DRIVER_DIR:-${HOME}/installation/mysql/drivers}"
-
 DATADIR="/var/lib/mysql"
 LOGDIR="/var/log/mysql"
 CONFIGDIR="/etc/mysql"
@@ -81,13 +81,15 @@ Usage: $0 [--driver tarball|nala|source] [--version VERSION] [OPTIONS]
 
 Optional:
   --driver DRIVER         Installation backend: tarball, nala, source (default: nala)
-  --version VERSION       Oracle MySQL version (e.g. 8.4.4; required for tarball/source)
+  --version VERSION       Oracle MySQL version (e.g. 8.4.4, 26.10.0; required for tarball/source)
+  --track TRACK           APT release track: lts or innovation (default: auto-detected)
   --port PORT             MySQL port (default: 3306)
   --bind-address ADDRESS  Bind address (default: 127.0.0.1)
   --client-only           Install MySQL client binaries only (no server/daemon)
   -h, --help              Show help
 EOF
 }
+
 
 die() {
 	"${PRINTF:-printf}" "ERROR: %s\n" "$*" >&2
@@ -117,6 +119,11 @@ validate_arguments() {
 			--version)
 				[ "$#" -ge 2 ] || die "Missing version argument."
 				MYSQL_VERSION="$2"
+				shift 2
+				;;
+			--track)
+				[ "$#" -ge 2 ] || die "Missing track argument."
+				MYSQL_RELEASE_TRACK="$2"
 				shift 2
 				;;
 			--port)
@@ -152,6 +159,17 @@ validate_arguments() {
 			;;
 	esac
 
+	if [ -n "${MYSQL_RELEASE_TRACK}" ]
+	then
+		case "${MYSQL_RELEASE_TRACK}" in
+			lts|innovation)
+				;;
+			*)
+				die "Unsupported track: ${MYSQL_RELEASE_TRACK} (expected: lts, innovation)"
+				;;
+		esac
+	fi
+
 	if [ -n "${MYSQL_VERSION}" ]
 	then
 		case "${MYSQL_VERSION}" in
@@ -177,6 +195,7 @@ validate_arguments() {
 			;;
 	esac
 }
+
 
 check_environment() {
 	[ "$("${ID:-id}" -u)" -eq 0 ] || die "Run as root."

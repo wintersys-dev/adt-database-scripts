@@ -6,6 +6,8 @@
 #: Date:        19/12/2026
 #: Version:     1.0
 #:
+#: Requires:    build-essential cmake pkg-config wget ca-certificates libssl-dev zlib1g-dev libsystemd-dev libncurses-dev libpcre2-dev bison flex
+#:
 #: Usage:       . "${HOME}/installation/mariadb/drivers/source.sh"
 ###################################################################################
 # License Agreement:

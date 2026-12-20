@@ -63,11 +63,10 @@ MAJOR_MINOR=""
 driver_check_dependencies() {
 	[ -x "${NALA_WRAPPER}" ] || die "Missing or non-executable nala_wrapper.sh: ${NALA_WRAPPER}"
 
-	for CMD in "${APT_CACHE}" "${DPKG_QUERY}" "${WGET:-wget}" "${SHA256SUM:-sha256sum}" "${HEAD:-head}" "${AWK:-awk}" "${GREP:-grep}" "${CUT:-cut}"
+	for CMD in "${APT_CACHE}" "${DPKG_QUERY}" "${BASH:-bash}" "${WGET:-wget}" "${SHA256SUM:-sha256sum}" "${HEAD:-head}" "${AWK:-awk}" "${GREP:-grep}" "${CUT:-cut}"
 	do
 		command -v "${CMD}" >/dev/null 2>&1 || die "Missing dependency: ${CMD}"
 	done
-
 
 	if [ "${CLIENT_ONLY:-0}" -eq 1 ]
 	then
@@ -110,21 +109,20 @@ driver_acquire_software() {
 		"${WGET:-wget}" -q -O "${SETUP_SCRIPT}" "${REPO_SETUP_URL}" || die "Failed to download mariadb_repo_setup"
 		[ -s "${SETUP_SCRIPT}" ] || die "Downloaded mariadb_repo_setup is empty"
 
-		if [ -n "${MARIADB_REPO_SETUP_SHA256}" ]
+		if [ -n "${MARIADB_REPO_SETUP_SHA256:-}" ]
 		then
 			"${PRINTF:-printf}" '%s  %s\n' "${MARIADB_REPO_SETUP_SHA256}" "${SETUP_SCRIPT}" | "${SHA256SUM:-sha256sum}" -c - || die "SHA-256 verification failed for mariadb_repo_setup"
 		else
-			# Sanity check that the downloaded payload is a valid MariaDB setup shell script
-			"${HEAD:-head}" -n 1 "${SETUP_SCRIPT}" | "${GREP:-grep}" -q '^#!.*sh' || die "Downloaded mariadb_repo_setup does not have a valid shell shebang"
-			"${GREP:-grep}" -q '^version=' "${SETUP_SCRIPT}" || die "Downloaded mariadb_repo_setup missing expected version header"
+			"${HEAD:-head}" -n 1 "${SETUP_SCRIPT}" | "${GREP:-grep}" -q '^#!.*\(bash\|sh\)' || die "Downloaded mariadb_repo_setup does not have a valid shell shebang"
+			"${GREP:-grep}" -qi 'mariadb' "${SETUP_SCRIPT}" || die "Downloaded mariadb_repo_setup failed content sanity check"
 		fi
 
-		# In driver_acquire_software():
 		"${CHMOD:-chmod}" 700 "${SETUP_SCRIPT}"
-		/bin/sh "${SETUP_SCRIPT}" --mariadb-server-version="mariadb-${MAJOR_MINOR}" </dev/null
-		"${NALA_WRAPPER}" update
+		"${SETUP_SCRIPT}" --mariadb-server-version="mariadb-${MAJOR_MINOR}" </dev/null || die "mariadb_repo_setup failed"
+		"${NALA_WRAPPER}" update || die "Failed to update package repositories"
 	fi
 }
+
 
 # ==================================================
 # Install MariaDB packages

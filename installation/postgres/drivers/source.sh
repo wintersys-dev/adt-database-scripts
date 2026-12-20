@@ -6,7 +6,7 @@
 #: Date:        19/12/2026
 #: Version:     1.0
 #:
-#: Usage:       . "${HOME}/installation/postgres_drivers/source.sh"
+#: Usage:       . "${HOME}/installation/postgres/drivers/source.sh"
 ###################################################################################
 # License Agreement:
 # This file is part of The Wintersys Agile Deployment Toolkit.
@@ -21,18 +21,23 @@
 # You should have received a copy of the GNU General Public License
 # along with The Agile Deployment Toolkit.  If not, see <http://gnu.org>.
 ###################################################################################
+set -eu
 
-if [ -r /home/homedir.dat ]; then
+if [ -r /home/homedir.dat ]
+then
 	HOME="$("${CAT:-cat}" /home/homedir.dat)"
-	[ -r "${HOME}/utilities/config/Environment.sh" ] && . "${HOME}/utilities/config/Environment.sh"
+	if [ -r "${HOME}/utilities/config/Environment.sh" ]
+	then
+		. "${HOME}/utilities/config/Environment.sh"
+	fi
 fi
 
-if [ "${1:-}" = "-h" ] || [ "${1:-}" = "--help" ]; then
+if [ "${1:-}" = "-h" ] || [ "${1:-}" = "--help" ]
+then
 	"${GREP:-grep}" '^#:' "$0" | "${CUT:-cut}" -c 4-
 	exit 0
 fi
 
-# Fallback resolution for binaries not defined in Environment.sh
 MAKE="${MAKE:-$(command -v make 2>/dev/null || "${PRINTF:-printf}" '/usr/bin/make')}"
 CC="${CC:-$(command -v gcc 2>/dev/null || command -v cc 2>/dev/null || "${PRINTF:-printf}" '/usr/bin/gcc')}"
 NPROC="${NPROC:-$(command -v nproc 2>/dev/null || "${PRINTF:-printf}" '/usr/bin/nproc')}"
@@ -48,13 +53,12 @@ CURRENT="${BASE}/current"
 DATA_DIR="/usr/local/pgsql/data"
 PG_USER="postgres"
 SERVICE_NAME="postgresql"
-DRIVER_SELF_DIR="${DRIVER_DIR:-${HOME}/installation/postgres_drivers}"
-PG_MANIFEST_FILE="${PG_MANIFEST_FILE:-${DRIVER_SELF_DIR}/postgresql_configure.manifest}"
+DRIVER_DIR="${DRIVER_DIR:-${HOME}/installation/postgres/drivers}"
+PG_MANIFEST_FILE="${PG_MANIFEST_FILE:-${DRIVER_DIR}/postgresql_configure.manifest}"
 
-# Browser-proof URL assembly
 PG_SCHEME="https"
-FTP_HOST=$("${PRINTF:-printf}" "%s.%s.%s" "ftp" "postgresql" "org")
-DOCS_HOST=$("${PRINTF:-printf}" "%s.%s.%s" "www" "postgresql" "org")
+FTP_HOST="$("${PRINTF:-printf}" "%s.%s.%s" "ftp" "postgresql" "org")"
+DOCS_HOST="$("${PRINTF:-printf}" "%s.%s.%s" "www" "postgresql" "org")"
 
 RESOLVED_PG_MAJOR=""
 RESOLVED_PG_FULL=""
@@ -66,98 +70,86 @@ ARCHIVE=""
 SRC_DIR=""
 BUILD_JOBS="1"
 
-# ==================================================
-# Dependency & build-tool checks
-# ==================================================
-
 driver_check_dependencies() {
-	[ -r "$PG_MANIFEST_FILE" ] || die "PostgreSQL configure manifest not found: $PG_MANIFEST_FILE"
+	[ -r "${PG_MANIFEST_FILE}" ] || die "PostgreSQL configure manifest not found: ${PG_MANIFEST_FILE}"
 	[ -n "${PG_VERSION:-}" ] || die "--version is required for --driver source (e.g. 17.4 or 18.1)"
 
-	for CMD in "${WGET:-wget}" "${TAR:-tar}" "${SHA256SUM:-sha256sum}" "$MAKE" "$CC" "$NPROC" "$USERADD" "$GROUPADD" "$GETENT" "$SU" "$LDCONFIG" "${AWK:-awk}" "${GREP:-grep}" "${SED:-sed}" "${CUT:-cut}" "${LN:-ln}"; do
-		command -v "$CMD" >/dev/null 2>&1 || die "Missing build/system dependency: $CMD"
+	for CMD in "${WGET:-wget}" "${TAR:-tar}" "${SHA256SUM:-sha256sum}" "${MAKE}" "${CC}" "${NPROC}" "${USERADD}" "${GROUPADD}" "${GETENT}" "${SU}" "${LDCONFIG}" "${AWK:-awk}" "${GREP:-grep}" "${SED:-sed}" "${CUT:-cut}" "${LN:-ln}"
+	do
+		command -v "${CMD}" >/dev/null 2>&1 || die "Missing build/system dependency: ${CMD}"
 	done
 
-	RESOLVED_PG_FULL="$PG_VERSION"
-	RESOLVED_PG_MAJOR="$("${PRINTF:-printf}" '%s' "$RESOLVED_PG_FULL" | "${CUT:-cut}" -d. -f1)"
+	RESOLVED_PG_FULL="${PG_VERSION}"
+	RESOLVED_PG_MAJOR="$("${PRINTF:-printf}" '%s' "${RESOLVED_PG_FULL}" | "${CUT:-cut}" -d. -f1)"
 
 	RELEASE_DIR="${RELEASES}/postgresql-${RESOLVED_PG_FULL}"
 	PG_BIN="${CURRENT}/bin"
 	PSQL_BIN="/usr/bin/psql"
 	PG_ISREADY_BIN="/usr/bin/pg_isready"
 
-	# Calculate RAM-safe parallel make jobs (cap at 1 job per 512 MB RAM)
-	CPU_COUNT="$("$NPROC")"
+	CPU_COUNT="$("${NPROC}")"
 	MEM_KB="$("${AWK:-awk}" '/^MemTotal:/ {print $2; exit}' /proc/meminfo 2>/dev/null || "${PRINTF:-printf}" '1048576')"
 	MAX_RAM_JOBS=$(( MEM_KB / 524288 ))
-	[ "$MAX_RAM_JOBS" -ge 1 ] || MAX_RAM_JOBS=1
+	if [ "${MAX_RAM_JOBS}" -lt 1 ]
+	then
+		MAX_RAM_JOBS=1
+	fi
 
-	if [ "$CPU_COUNT" -le "$MAX_RAM_JOBS" ]; then
-		BUILD_JOBS="$CPU_COUNT"
+	if [ "${CPU_COUNT}" -le "${MAX_RAM_JOBS}" ]
+	then
+		BUILD_JOBS="${CPU_COUNT}"
 	else
-		BUILD_JOBS="$MAX_RAM_JOBS"
+		BUILD_JOBS="${MAX_RAM_JOBS}"
 	fi
 }
 
-# ==================================================
-# Existing installation checks
-# ==================================================
-
 driver_check_existing() {
-	[ ! -e "$CURRENT" ] && [ ! -L "$CURRENT" ] || die "Existing installation: $CURRENT"
-	[ ! -d "$RELEASE_DIR" ] || die "Existing release directory: $RELEASE_DIR"
+	if [ -e "${CURRENT}" ] || [ -L "${CURRENT}" ]
+	then
+		die "Existing installation: ${CURRENT}"
+	fi
+	if [ -d "${RELEASE_DIR}" ]
+	then
+		die "Existing release directory: ${RELEASE_DIR}"
+	fi
 }
-
-# ==================================================
-# Acquire source tarball and verify SHA-256
-# ==================================================
 
 driver_acquire_software() {
 	ARCHIVE="postgresql-${RESOLVED_PG_FULL}.tar.gz"
-	BASE_URL=$("${PRINTF:-printf}" "%s://%s/pub/source/v%s" "$PG_SCHEME" "$FTP_HOST" "$RESOLVED_PG_FULL")
+	BASE_URL="$("${PRINTF:-printf}" "%s://%s/pub/source/v%s" "${PG_SCHEME}" "${FTP_HOST}" "${RESOLVED_PG_FULL}")"
 	WORK_DIR="${TMP:-/tmp}"
 
-	if [ -n "${LOCAL_TARBALL_PATH:-}" ]; then
-		[ -f "$LOCAL_TARBALL_PATH" ] || die "Specified source tarball not found: $LOCAL_TARBALL_PATH"
-		"${CP:-cp}" "$LOCAL_TARBALL_PATH" "${WORK_DIR}/${ARCHIVE}"
+	if [ -n "${LOCAL_TARBALL_PATH:-}" ]
+	then
+		[ -f "${LOCAL_TARBALL_PATH}" ] || die "Specified source tarball not found: ${LOCAL_TARBALL_PATH}"
+		"${CP:-cp}" "${LOCAL_TARBALL_PATH}" "${WORK_DIR}/${ARCHIVE}"
 		return 0
 	fi
 
 	log "Downloading ${ARCHIVE} and SHA-256 manifest"
-	"${WGET:-wget}" --spider -q "${BASE_URL}/${ARCHIVE}" ||
-		die "Source archive not found on mirror: ${BASE_URL}/${ARCHIVE}"
-
-	"${WGET:-wget}" -q -O "${WORK_DIR}/${ARCHIVE}.sha256" "${BASE_URL}/${ARCHIVE}.sha256" ||
-		die "Failed to download ${ARCHIVE}.sha256"
+	"${WGET:-wget}" --spider -q "${BASE_URL}/${ARCHIVE}" || die "Source archive not found on mirror: ${BASE_URL}/${ARCHIVE}"
+	"${WGET:-wget}" -q -O "${WORK_DIR}/${ARCHIVE}.sha256" "${BASE_URL}/${ARCHIVE}.sha256" || die "Failed to download ${ARCHIVE}.sha256"
 
 	EXPECTED_SHA="$("${AWK:-awk}" '{print $1; exit}' "${WORK_DIR}/${ARCHIVE}.sha256")"
-	[ -n "$EXPECTED_SHA" ] || die "SHA-256 checksum not found in ${ARCHIVE}.sha256"
+	[ -n "${EXPECTED_SHA}" ] || die "SHA-256 checksum not found in ${ARCHIVE}.sha256"
 
-	"${WGET:-wget}" -q -O "${WORK_DIR}/${ARCHIVE}" "${BASE_URL}/${ARCHIVE}" ||
-		die "Failed to download ${ARCHIVE}"
-
-	"${PRINTF:-printf}" '%s  %s\n' "$EXPECTED_SHA" "${WORK_DIR}/${ARCHIVE}" | "${SHA256SUM:-sha256sum}" -c - ||
-		die "SHA-256 checksum verification failed for ${ARCHIVE}"
+	"${WGET:-wget}" -q -O "${WORK_DIR}/${ARCHIVE}" "${BASE_URL}/${ARCHIVE}" || die "Failed to download ${ARCHIVE}"
+	"${PRINTF:-printf}" '%s  %s\n' "${EXPECTED_SHA}" "${WORK_DIR}/${ARCHIVE}" | "${SHA256SUM:-sha256sum}" -c - || die "SHA-256 checksum verification failed for ${ARCHIVE}"
 }
-
-# ==================================================
-# Compile from source and initialize cluster
-# ==================================================
 
 driver_install_software() {
 	WORK_DIR="${TMP:-/tmp}"
 	SRC_DIR="${WORK_DIR}/postgresql-${RESOLVED_PG_FULL}"
 
 	log "Extracting source archive ${ARCHIVE}"
-	"${TAR:-tar}" -xzf "${WORK_DIR}/${ARCHIVE}" -C "$WORK_DIR" ||
-		die "Failed to extract ${ARCHIVE}"
+	"${TAR:-tar}" -xzf "${WORK_DIR}/${ARCHIVE}" -C "${WORK_DIR}" || die "Failed to extract ${ARCHIVE}"
 
-	[ -d "$SRC_DIR" ] || die "Extracted source directory not found: $SRC_DIR"
+	[ -d "${SRC_DIR}" ] || die "Extracted source directory not found: ${SRC_DIR}"
 
-	"${MKDIR:-mkdir}" -p "$RELEASES"
+	"${MKDIR:-mkdir}" -p "${RELEASES}"
 
 	MANIFEST_OPTS="$(
-		"${SED:-sed}" -e 's/#.*$//' -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' "$PG_MANIFEST_FILE" \
+		"${SED:-sed}" -e 's/#.*$//' -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' "${PG_MANIFEST_FILE}" \
 			| "${GREP:-grep}" -v '^$' \
 			| "${TR:-tr}" '\n' ' '
 	)"
@@ -165,55 +157,61 @@ driver_install_software() {
 
 	log "Configuring PostgreSQL ${RESOLVED_PG_FULL} using ${PG_MANIFEST_FILE} (jobs: ${BUILD_JOBS})"
 	(
-		cd "$SRC_DIR"
-		./configure $ALL_OPTS >/dev/null || exit 1
-		"$MAKE" -j"$BUILD_JOBS" world-bin >/dev/null || exit 1
-		"$MAKE" install-world-bin >/dev/null || exit 1
+		cd "${SRC_DIR}" || exit 1
+		# Word splitting is intentional here for configure flag list
+		# shellcheck disable=SC2086
+		./configure ${ALL_OPTS} >/dev/null || exit 1
+		"${MAKE}" -j"${BUILD_JOBS}" world-bin >/dev/null || exit 1
+		"${MAKE}" install-world-bin >/dev/null || exit 1
 	) || die "PostgreSQL source compilation failed"
 
+	"${CHOWN:-chown}" -R root:root "${RELEASE_DIR}"
+	"${CHMOD:-chmod}" -R 755 "${BASE}" "${RELEASES}" "${RELEASE_DIR}"
+	"${LN:-ln}" -sfn "${RELEASE_DIR}" "${CURRENT}"
 
-	"${CHOWN:-chown}" -R root:root "$RELEASE_DIR"
-	"${CHMOD:-chmod}" -R 755 "$BASE" "$RELEASES" "$RELEASE_DIR"
-	"${LN:-ln}" -sfn "$RELEASE_DIR" "$CURRENT"
-
-	if [ -d "${CURRENT}/lib" ]; then
+	if [ -d "${CURRENT}/lib" ]
+	then
 		"${PRINTF:-printf}" '%s\n' "${CURRENT}/lib" > /etc/ld.so.conf.d/postgresql.conf
-		"$LDCONFIG"
+		"${LDCONFIG}"
 	fi
 
-	# Link client and server binaries into standard system paths
-	for BIN in psql pg_isready pg_dump pg_dumpall pg_restore createdb dropdb createuser dropuser; do
-		[ -x "${CURRENT}/bin/${BIN}" ] && "${LN:-ln}" -sf "${CURRENT}/bin/${BIN}" "/usr/bin/${BIN}"
+	for BIN in psql pg_isready pg_dump pg_dumpall pg_restore createdb dropdb createuser dropuser
+	do
+		if [ -x "${CURRENT}/bin/${BIN}" ]
+		then
+			"${LN:-ln}" -sf "${CURRENT}/bin/${BIN}" "/usr/bin/${BIN}"
+		fi
 	done
 
-	if [ "${CLIENT_ONLY:-0}" -eq 1 ]; then
+	if [ "${CLIENT_ONLY:-0}" -eq 1 ]
+	then
 		return 0
 	fi
 
-	for SBIN in postgres pg_ctl initdb pg_basebackup pg_rewind; do
-		[ -x "${CURRENT}/bin/${SBIN}" ] && "${LN:-ln}" -sf "${CURRENT}/bin/${SBIN}" "/usr/sbin/${SBIN}"
+	for SBIN in postgres pg_ctl initdb pg_basebackup pg_rewind
+	do
+		if [ -x "${CURRENT}/bin/${SBIN}" ]
+		then
+			"${LN:-ln}" -sf "${CURRENT}/bin/${SBIN}" "/usr/sbin/${SBIN}"
+		fi
 	done
 
-	# Ensure postgres system user and group exist
-	"$GETENT" group "$PG_USER" >/dev/null 2>&1 || "$GROUPADD" --system "$PG_USER"
-	if ! "${ID:-id}" "$PG_USER" >/dev/null 2>&1; then
-		"$USERADD" --system --gid "$PG_USER" --home-dir "$DATA_DIR" --shell /bin/sh "$PG_USER" ||
-			die "Failed to create system user ${PG_USER}"
+	"${GETENT}" group "${PG_USER}" >/dev/null 2>&1 || "${GROUPADD}" --system "${PG_USER}"
+	if ! "${ID:-id}" "${PG_USER}" >/dev/null 2>&1
+	then
+		"${USERADD}" --system --gid "${PG_USER}" --home-dir "${DATA_DIR}" --shell /bin/sh "${PG_USER}" || die "Failed to create system user ${PG_USER}"
 	fi
 
 	log "Initializing PostgreSQL ${RESOLVED_PG_FULL} cluster in ${DATA_DIR}"
-	"${MKDIR:-mkdir}" -p "$DATA_DIR"
-	"${CHOWN:-chown}" -R "${PG_USER}:${PG_USER}" "$DATA_DIR"
-	"${CHMOD:-chmod}" 700 "$DATA_DIR"
+	"${MKDIR:-mkdir}" -p "${DATA_DIR}"
+	"${CHOWN:-chown}" -R "${PG_USER}:${PG_USER}" "${DATA_DIR}"
+	"${CHMOD:-chmod}" 700 "${DATA_DIR}"
 
-	if [ ! -f "${DATA_DIR}/PG_VERSION" ]; then
-		"$SU" - "$PG_USER" -c "${CURRENT}/bin/initdb -D '${DATA_DIR}'" ||
-			die "Failed to initialize PostgreSQL cluster"
+	if [ ! -f "${DATA_DIR}/PG_VERSION" ]
+	then
+		"${SU}" - "${PG_USER}" -c "${CURRENT}/bin/initdb -D '${DATA_DIR}'" || die "Failed to initialize PostgreSQL cluster"
 	fi
 }
-# ==================================================
-# Backend configuration
-# ==================================================
 
 driver_configure_backend() {
 	[ "${CLIENT_ONLY:-0}" -eq 0 ] || return 0
@@ -221,28 +219,26 @@ driver_configure_backend() {
 	PG_CONF="${DATA_DIR}/postgresql.conf"
 	PG_HBA="${DATA_DIR}/pg_hba.conf"
 
-	[ -f "$PG_CONF" ] || die "PostgreSQL configuration not found: $PG_CONF"
+	[ -f "${PG_CONF}" ] || die "PostgreSQL configuration not found: ${PG_CONF}"
 
-	"${SED:-sed}" -i "s/^#\?listen_addresses.*/listen_addresses = '${BIND_ADDRESS}'/" "$PG_CONF"
-	"${SED:-sed}" -i "s/^#\?port.*/port = ${PG_PORT}/" "$PG_CONF"
-	"${SED:-sed}" -i "s/^#\?password_encryption.*/password_encryption = scram-sha-256/" "$PG_CONF"
+	"${SED:-sed}" -i "s/^#\?listen_addresses.*/listen_addresses = '${BIND_ADDRESS}'/" "${PG_CONF}"
+	"${SED:-sed}" -i "s/^#\?port.*/port = ${PG_PORT}/" "${PG_CONF}"
+	"${SED:-sed}" -i "s/^#\?password_encryption.*/password_encryption = scram-sha-256/" "${PG_CONF}"
 
-	if [ -f "$PG_HBA" ] && [ "$BIND_ADDRESS" != "127.0.0.1" ]; then
-		if ! "${GREP:-grep}" -q '10\.0\.0\.0/8' "$PG_HBA"; then
-			"${PRINTF:-printf}" 'host    all             all             10.0.0.0/8              scram-sha-256\n' >> "$PG_HBA"
+	if [ -f "${PG_HBA}" ] && [ "${BIND_ADDRESS}" != "127.0.0.1" ]
+	then
+		if ! "${GREP:-grep}" -q '10\.0\.0\.0/8' "${PG_HBA}"
+		then
+			"${PRINTF:-printf}" 'host    all             all             10.0.0.0/8              scram-sha-256\n' >> "${PG_HBA}"
 		fi
 	fi
 }
-
-# ==================================================
-# Service registration
-# ==================================================
 
 driver_register_services() {
 	[ "${CLIENT_ONLY:-0}" -eq 0 ] || return 0
 
 	log "Registering systemd service '${SERVICE_NAME}'"
-	DOC_URL=$("${PRINTF:-printf}" "%s://%s/docs/%s/" "$PG_SCHEME" "$DOCS_HOST" "$RESOLVED_PG_MAJOR")
+	DOC_URL="$("${PRINTF:-printf}" "%s://%s/docs/%s/" "${PG_SCHEME}" "${DOCS_HOST}" "${RESOLVED_PG_MAJOR}")"
 
 	"${CAT:-cat}" <<EOF > "/etc/systemd/system/${SERVICE_NAME}.service"
 [Unit]
@@ -268,4 +264,6 @@ EOF
 
 	"${CHMOD:-chmod}" 644 "/etc/systemd/system/${SERVICE_NAME}.service"
 }
+
+
 

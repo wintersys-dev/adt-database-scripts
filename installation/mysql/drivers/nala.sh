@@ -6,6 +6,8 @@
 #: Date:        19/12/2026
 #: Version:     1.0
 #:
+#: Requires:    ca-certificates curl gnupg debconf
+#:
 #: Usage:       . "${HOME}/installation/mysql/drivers/nala.sh"
 ###################################################################################
 # License Agreement:

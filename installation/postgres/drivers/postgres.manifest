@@ -1,0 +1,10 @@
+# Wintersys Agile Deployment Toolkit - PostgreSQL Source Build Manifest
+# One ./configure flag per line. Blank lines and # comments are ignored.
+
+--with-openssl
+--with-readline
+--with-zlib
+# --with-icu
+# --with-lz4
+# --with-zstd
+# --with-systemd

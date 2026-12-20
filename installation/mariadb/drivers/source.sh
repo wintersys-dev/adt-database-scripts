@@ -47,6 +47,9 @@ CURRENT="${BASE}/current"
 MARIADB_BIN="/usr/bin/mariadb"
 MARIADBD_BIN="/usr/sbin/mariadbd"
 MARIADB_ADMIN_BIN="/usr/bin/mariadb-admin"
+DRIVER_SELF_DIR="${DRIVER_DIR:-${HOME}/installation/drivers}"
+MARIADB_MANIFEST_FILE="${MARIADB_MANIFEST_FILE:-${DRIVER_SELF_DIR}/mariadb_cmake.manifest}"
+
 
 # Browser-proof URL assembly
 MARIADB_SCHEME="https"
@@ -63,6 +66,7 @@ BUILD_JOBS="1"
 # ==================================================
 
 driver_check_dependencies() {
+	[ -r "$MARIADB_MANIFEST_FILE" ] || die "MariaDB CMake manifest not found: $MARIADB_MANIFEST_FILE"
 	[ -n "${MARIADB_VERSION:-}" ] || die "--version is required for --driver source (e.g. 11.4.5)"
 
 	for CMD in "${WGET:-wget}" "${TAR:-tar}" "${SHA256SUM:-sha256sum}" "$CMAKE" "$MAKE" "$CXX" "$NPROC" "$LDCONFIG" "${GZIP:-gzip}" "${AWK:-awk}" "${LN:-ln}" "${MKDIR:-mkdir}" "${CHOWN:-chown}" "${CHMOD:-chmod}"; do
@@ -140,30 +144,26 @@ driver_install_software() {
 
 	"${MKDIR:-mkdir}" -p "$RELEASES" "$BUILD_DIR"
 
-	CMAKE_ARGS="-DCMAKE_INSTALL_PREFIX=${RELEASE_DIR} \
-		-DMYSQL_DATADIR=${DATADIR} \
-		-DMYSQL_UNIX_ADDR=/run/mysqld/mysqld.sock \
-		-DSYSCONFDIR=/etc/mysql \
-		-DWITH_SSL=system \
-		-DWITH_ZLIB=system \
-		-DWITH_SYSTEMD=yes \
-		-DWITH_UNIT_TESTS=OFF \
-		-DPLUGIN_ROCKSDB=NO \
-		-DPLUGIN_TOKUDB=NO"
+	MANIFEST_OPTS="$(
+		"${SED:-sed}" -e 's/#.*$//' -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' "$MARIADB_MANIFEST_FILE" \
+			| "${GREP:-grep}" -v '^$' \
+			| "${TR:-tr}" '\n' ' '
+	)"
 
-	if [ "${CLIENT_ONLY:-0}" -eq 1 ]; then
-		CMAKE_ARGS="${CMAKE_ARGS} -DWITHOUT_SERVER=ON"
-	fi
+	PATH_ARGS="-DCMAKE_INSTALL_PREFIX=${RELEASE_DIR} -DMYSQL_DATADIR=${DATADIR} -DMYSQL_UNIX_ADDR=/run/mysqld/mysqld.sock -DSYSCONFDIR=/etc/mysql"
+	CMAKE_ARGS="${PATH_ARGS} ${MANIFEST_OPTS}"
 
-	EXTRA_CMAKE_ARGS="${MARIADB_CMAKE_OPTS:-}"
+	[ "${CLIENT_ONLY:-0}" -eq 1 ] && CMAKE_ARGS="${CMAKE_ARGS} -DWITHOUT_SERVER=ON"
+	ALL_CMAKE_ARGS="${CMAKE_ARGS} ${MARIADB_CMAKE_OPTS:-}"
 
-	log "Configuring and compiling MariaDB ${MARIADB_VERSION} (jobs: ${BUILD_JOBS})"
+	log "Configuring and compiling MariaDB ${MARIADB_VERSION} using ${MARIADB_MANIFEST_FILE} (jobs: ${BUILD_JOBS})"
 	(
 		cd "$BUILD_DIR"
-		"$CMAKE" "$SRC_DIR" $CMAKE_ARGS $EXTRA_CMAKE_ARGS >/dev/null || exit 1
+		"$CMAKE" "$SRC_DIR" $ALL_CMAKE_ARGS >/dev/null || exit 1
 		"$MAKE" -j"$BUILD_JOBS" >/dev/null || exit 1
 		"$MAKE" install >/dev/null || exit 1
 	) || die "MariaDB source compilation failed"
+
 
 	"${CHOWN:-chown}" -R root:root "$RELEASE_DIR"
 	"${CHMOD:-chmod}" -R 755 "$BASE" "$RELEASES" "$RELEASE_DIR"

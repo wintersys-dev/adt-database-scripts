@@ -6,6 +6,8 @@
 #: Date:        19/12/2026
 #: Version:     1.0
 #:
+#: Requires:    wget ca-certificates libncurses6 libnuma1 libssl3 zlib1g
+#:
 #: Usage:       . "${HOME}/installation/mariadb/drivers/tarball.sh"
 ###################################################################################
 # License Agreement:

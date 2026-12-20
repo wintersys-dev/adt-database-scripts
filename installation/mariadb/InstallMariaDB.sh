@@ -64,7 +64,6 @@ ARCH=""
 MARIADB_BIN=""
 MARIADBD_BIN=""
 MARIADB_ADMIN_BIN=""
-CACHE_UPLOAD_PID=""
 
 usage() {
         "${CAT:-cat}" <<EOF
@@ -76,7 +75,6 @@ Optional:
   --port PORT             MariaDB port (default: 3306)
   --bind-address ADDRESS  Bind address (default: 127.0.0.1)
   --client-only           Install MariaDB client binaries only (no server/daemon)
-  --bypass-cache          Skip reading from S3 software-cache and download fresh
   -h, --help              Show help
 EOF
 }
@@ -85,7 +83,6 @@ die() { "${PRINTF:-printf}" "ERROR: %s\n" "$*" >&2; exit 1; }
 log() { "${PRINTF:-printf}" "\n==> %s\n" "$*"; }
 
 cleanup() {
-        [ -n "$CACHE_UPLOAD_PID" ] && wait "$CACHE_UPLOAD_PID" 2>/dev/null || true
         "${RM:-rm}" -rf "$TMP"
 }
 
@@ -96,7 +93,6 @@ validate_arguments() {
                         --version)      [ "$#" -ge 2 ] || die "Missing version argument."; MARIADB_VERSION="$2"; shift 2 ;;
                         --port)         [ "$#" -ge 2 ] || die "Missing port argument."; MARIADB_PORT="$2"; shift 2 ;;
                         --bind-address) [ "$#" -ge 2 ] || die "Missing bind-address argument."; BIND_ADDRESS="$2"; shift 2 ;;
-                        --client-only)  CLIENT_ONLY=1; shift ;;
                         -h|--help)      usage; exit 0 ;;
                         *)              usage >&2; die "Unknown argument: $1" ;;
                 esac

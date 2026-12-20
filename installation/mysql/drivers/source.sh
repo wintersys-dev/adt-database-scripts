@@ -48,6 +48,8 @@ CURRENT="${BASE}/current"
 MYSQL_BIN="${MYSQL:-/usr/bin/mysql}"
 MYSQLD_BIN="/usr/sbin/mysqld"
 MYSQLADMIN_BIN="/usr/bin/mysqladmin"
+DRIVER_SELF_DIR="${DRIVER_DIR:-${HOME}/installation/drivers}"
+MYSQL_MANIFEST_FILE="${MYSQL_MANIFEST_FILE:-${DRIVER_SELF_DIR}/mysql_cmake.manifest}"
 
 # Browser-proof CDN host assembly
 CDN_SCHEME="https"
@@ -64,6 +66,7 @@ BUILD_JOBS="1"
 # ==================================================
 
 driver_check_dependencies() {
+	[ -r "$MYSQL_MANIFEST_FILE" ] || die "MySQL CMake manifest not found: $MYSQL_MANIFEST_FILE"
 	[ -n "${MYSQL_VERSION:-}" ] || die "--version is required for --driver source (e.g. 8.4.4)"
 
 	for CMD in "${WGET:-wget}" "${TAR:-tar}" "$CMAKE" "$MAKE" "$CXX" "$NPROC" "$MD5SUM" "$LDCONFIG" "$UNAME" "${GZIP:-gzip}" "${AWK:-awk}" "${CUT:-cut}" "${LN:-ln}" "${MKDIR:-mkdir}" "${CHOWN:-chown}" "${CHMOD:-chmod}"; do
@@ -156,17 +159,15 @@ driver_install_software() {
 
 	"${MKDIR:-mkdir}" -p "$RELEASES" "$BUILD_DIR"
 
-	CMAKE_ARGS="-DCMAKE_INSTALL_PREFIX=${RELEASE_DIR} \
-		-DMYSQL_DATADIR=${DATADIR} \
-		-DMYSQL_UNIX_ADDR=/run/mysqld/mysqld.sock \
-		-DSYSCONFDIR=/etc/mysql \
-		-DWITH_SSL=system \
-		-DWITH_ZLIB=system \
-		-DWITH_SYSTEMD=1 \
-		-DWITH_UNIT_TESTS=OFF \
-		-DFORCE_INSOURCE_BUILD=OFF"
+	MANIFEST_OPTS="$(
+		"${SED:-sed}" -e 's/#.*$//' -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' "$MYSQL_MANIFEST_FILE" \
+			| "${GREP:-grep}" -v '^$' \
+			| "${TR:-tr}" '\n' ' '
+	)"
 
-	# MySQL 8.0 requires downloading Boost; 8.4+ bundles Boost internally
+	PATH_ARGS="-DCMAKE_INSTALL_PREFIX=${RELEASE_DIR} -DMYSQL_DATADIR=${DATADIR} -DMYSQL_UNIX_ADDR=/run/mysqld/mysqld.sock -DSYSCONFDIR=/etc/mysql"
+	CMAKE_ARGS="${PATH_ARGS} ${MANIFEST_OPTS}"
+
 	case "$MAJOR_MINOR" in
 		8.0)
 			"${MKDIR:-mkdir}" -p "${WORK_DIR}/boost"
@@ -174,19 +175,17 @@ driver_install_software() {
 			;;
 	esac
 
-	if [ "${CLIENT_ONLY:-0}" -eq 1 ]; then
-		CMAKE_ARGS="${CMAKE_ARGS} -DWITHOUT_SERVER=ON"
-	fi
+	[ "${CLIENT_ONLY:-0}" -eq 1 ] && CMAKE_ARGS="${CMAKE_ARGS} -DWITHOUT_SERVER=ON"
+	ALL_CMAKE_ARGS="${CMAKE_ARGS} ${MYSQL_CMAKE_OPTS:-}"
 
-	EXTRA_CMAKE_ARGS="${MYSQL_CMAKE_OPTS:-}"
-
-	log "Configuring and compiling Oracle MySQL ${MYSQL_VERSION} (jobs: ${BUILD_JOBS})"
+	log "Configuring and compiling Oracle MySQL ${MYSQL_VERSION} using ${MYSQL_MANIFEST_FILE} (jobs: ${BUILD_JOBS})"
 	(
 		cd "$BUILD_DIR"
-		"$CMAKE" "$SRC_DIR" $CMAKE_ARGS $EXTRA_CMAKE_ARGS >/dev/null || exit 1
+		"$CMAKE" "$SRC_DIR" $ALL_CMAKE_ARGS >/dev/null || exit 1
 		"$MAKE" -j"$BUILD_JOBS" >/dev/null || exit 1
 		"$MAKE" install >/dev/null || exit 1
 	) || die "Oracle MySQL source compilation failed"
+
 
 	"${CHOWN:-chown}" -R root:root "$RELEASE_DIR"
 	"${CHMOD:-chmod}" -R 755 "$BASE" "$RELEASES" "$RELEASE_DIR"

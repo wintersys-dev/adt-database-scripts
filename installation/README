@@ -1,0 +1,1 @@
+stores data in /var/lib/postgresql/<ver>/main and configs in /etc/postgresql/<ver>/main, whereas percona.sh and source.sh store data in /usr/local/pgsql/data (with configs inside the data directory).

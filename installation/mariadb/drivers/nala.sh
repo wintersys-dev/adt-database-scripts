@@ -38,32 +38,36 @@ then
 	exit 0
 fi
 
-# Fallback resolution for binaries not defined in Environment.sh
 APT_CACHE="${APT_CACHE:-$(command -v apt-cache 2>/dev/null || "${PRINTF:-printf}" '/usr/bin/apt-cache')}"
 DPKG_QUERY="${DPKG_QUERY:-$(command -v dpkg-query 2>/dev/null || "${PRINTF:-printf}" '/usr/bin/dpkg-query')}"
+GPG="${GPG:-$(command -v gpg 2>/dev/null || "${PRINTF:-printf}" '/usr/bin/gpg')}"
 
 DRIVER_DIR="${DRIVER_DIR:-${HOME}/installation/mariadb/drivers}"
 NALA_WRAPPER="${NALA_WRAPPER:-${HOME}/installation/nala_wrapper.sh}"
+
 MARIADB_BIN="${MARIADB:-/usr/bin/mariadb}"
 MARIADBD_BIN="/usr/sbin/mariadbd"
 MARIADB_ADMIN_BIN="/usr/bin/mariadb-admin"
 
-# Assemble MariaDB repository setup URL dynamically so browser auto-linkers never truncate it
+# Assemble MariaDB repository & signing key URLs dynamically
 MARIADB_SCHEME="https"
-REPO_SETUP_URL="$("${PRINTF:-printf}" "%s://%s.%s.%s/downloads/mariadb/mariadb_repo_setup" "${MARIADB_SCHEME}" "r" "mariadb" "com")"
-MARIADB_REPO_SETUP_SHA256="${MARIADB_REPO_SETUP_SHA256:-}"
+KEY_HOST="$("${PRINTF:-printf}" "%s.%s" "mariadb" "org")"
+DEB_HOST="$("${PRINTF:-printf}" "%s.%s.%s" "deb" "mariadb" "org")"
+GPG_URL="$("${PRINTF:-printf}" "%s://%s/mariadb_release_signing_key.pgp" "${MARIADB_SCHEME}" "${KEY_HOST}")"
+
+KEYRING="/usr/share/keyrings/mariadb-archive-keyring.gpg"
+EXPECTED_KEY_FINGERPRINT="177F4010FE56CA3336300305F1656F24C74CD1D8"
 
 LOOKUP=""
 MAJOR_MINOR=""
-
-# ==================================================
-# Dependency checks
-# ==================================================
+OS_ID=""
+OS_CODENAME=""
+REPO_URL=""
 
 driver_check_dependencies() {
 	[ -x "${NALA_WRAPPER}" ] || die "Missing or non-executable nala_wrapper.sh: ${NALA_WRAPPER}"
 
-	for CMD in "${APT_CACHE}" "${DPKG_QUERY}" "${BASH:-bash}" "${WGET:-wget}" "${SHA256SUM:-sha256sum}" "${HEAD:-head}" "${AWK:-awk}" "${GREP:-grep}" "${CUT:-cut}"
+	for CMD in "${APT_CACHE}" "${DPKG_QUERY}" "${CURL:-curl}" "${GPG}" "${AWK:-awk}" "${GREP:-grep}" "${CUT:-cut}" "${MKDIR:-mkdir}" "${INSTALL:-install}"
 	do
 		command -v "${CMD}" >/dev/null 2>&1 || die "Missing dependency: ${CMD}"
 	done
@@ -82,51 +86,72 @@ driver_check_dependencies() {
 	fi
 }
 
-# ==================================================
-# Existing installation checks
-# ==================================================
-
 driver_check_existing() {
 	if "${DPKG_QUERY}" -W -f='${db:Status-Abbrev}' "${LOOKUP}" 2>/dev/null | "${GREP:-grep}" -q '^ii'
 	then
 		die "${LOOKUP} is already installed"
 	fi
 }
-
-# ==================================================
-# Acquire MariaDB repository metadata
-# ==================================================
-
 driver_acquire_software() {
 	[ -n "${MARIADB_VERSION:-}" ] || return 0
 
 	if ! "${APT_CACHE}" madison "${LOOKUP}" 2>/dev/null | "${GREP:-grep}" -q "${MARIADB_VERSION}"
 	then
 		WORK_DIR="${TMP:-/tmp}"
-		SETUP_SCRIPT="${WORK_DIR}/mariadb_repo_setup"
 
-		log "Downloading mariadb_repo_setup for MariaDB ${MAJOR_MINOR}"
-		"${WGET:-wget}" -q -O "${SETUP_SCRIPT}" "${REPO_SETUP_URL}" || die "Failed to download mariadb_repo_setup"
-		[ -s "${SETUP_SCRIPT}" ] || die "Downloaded mariadb_repo_setup is empty"
+		log "Detecting operating system"
+		OS_ID="$("${AWK:-awk}" -F= '/^ID=/{gsub(/"/, "", $2); print $2; exit}' /etc/os-release)"
+		OS_CODENAME="$("${AWK:-awk}" -F= '/^VERSION_CODENAME=/{gsub(/"/, "", $2); print $2; exit}' /etc/os-release)"
 
-		if [ -n "${MARIADB_REPO_SETUP_SHA256:-}" ]
+		[ -n "${OS_ID}" ] || die "Unable to detect operating system"
+		[ -n "${OS_CODENAME}" ] || die "Unable to detect OS codename"
+
+		case "${OS_ID}" in
+			debian|ubuntu)
+				REPO_URL="$("${PRINTF:-printf}" "%s://%s/%s/%s" "${MARIADB_SCHEME}" "${DEB_HOST}" "${MAJOR_MINOR}" "${OS_ID}")"
+				;;
+			*)
+				die "Unsupported distribution: ${OS_ID}"
+				;;
+		esac
+
+		if ! "${CURL:-curl}" -fsI "${REPO_URL}/dists/${OS_CODENAME}/Release" >/dev/null 2>&1
 		then
-			"${PRINTF:-printf}" '%s  %s\n' "${MARIADB_REPO_SETUP_SHA256}" "${SETUP_SCRIPT}" | "${SHA256SUM:-sha256sum}" -c - || die "SHA-256 verification failed for mariadb_repo_setup"
-		else
-			"${HEAD:-head}" -n 1 "${SETUP_SCRIPT}" | "${GREP:-grep}" -q '^#!.*\(bash\|sh\)' || die "Downloaded mariadb_repo_setup does not have a valid shell shebang"
-			"${GREP:-grep}" -qi 'mariadb' "${SETUP_SCRIPT}" || die "Downloaded mariadb_repo_setup failed content sanity check"
+			case "${OS_ID}" in
+				debian)
+					FALLBACK_CODENAME="bookworm"
+					;;
+				ubuntu)
+					FALLBACK_CODENAME="noble"
+					;;
+			esac
+			log "MariaDB repo has no dists/${OS_CODENAME} yet; mapping to ${FALLBACK_CODENAME}"
+			OS_CODENAME="${FALLBACK_CODENAME}"
 		fi
 
-		"${CHMOD:-chmod}" 700 "${SETUP_SCRIPT}"
-		"${SETUP_SCRIPT}" --mariadb-server-version="mariadb-${MAJOR_MINOR}" </dev/null || die "mariadb_repo_setup failed"
+		log "Configuring official MariaDB ${MAJOR_MINOR} repository"
+		"${MKDIR:-mkdir}" -p /usr/share/keyrings
+
+		"${CURL:-curl}" -fsSL "${GPG_URL}" -o "${WORK_DIR}/mariadb-release-key.pgp" </dev/null || die "Failed to download MariaDB signing key"
+
+		ACTUAL_FINGERPRINT="$(
+			"${GPG}" --show-keys --with-colons "${WORK_DIR}/mariadb-release-key.pgp" |
+				"${AWK:-awk}" -F: '$1 == "fpr" { print $10; exit }'
+		)"
+
+		[ "${ACTUAL_FINGERPRINT}" = "${EXPECTED_KEY_FINGERPRINT}" ] || die "MariaDB signing key fingerprint mismatch"
+
+		"${GPG}" --dearmor --yes -o "${WORK_DIR}/mariadb-archive-keyring.gpg" "${WORK_DIR}/mariadb-release-key.pgp" || die "Failed to generate MariaDB keyring"
+
+		"${INSTALL:-install}" -m 644 "${WORK_DIR}/mariadb-archive-keyring.gpg" "${KEYRING}"
+
+		"${PRINTF:-printf}" 'deb [signed-by=%s] %s %s main\n' \
+			"${KEYRING}" "${REPO_URL}" "${OS_CODENAME}" > /etc/apt/sources.list.d/mariadb.list
+
+		log "Updating package repositories"
 		"${NALA_WRAPPER}" update || die "Failed to update package repositories"
 	fi
 }
-
-
-# ==================================================
-# Install MariaDB packages
-# ==================================================
 
 driver_install_software() {
 	set -- install -y
@@ -158,10 +183,6 @@ driver_install_software() {
 	"${NALA_WRAPPER}" "$@"
 }
 
-# ==================================================
-# Backend configuration & service registration
-# ==================================================
-
 driver_configure_backend() {
 	:
 }
@@ -169,6 +190,7 @@ driver_configure_backend() {
 driver_register_services() {
 	:
 }
+
 
 
 

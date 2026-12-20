@@ -21,20 +21,29 @@
 # You should have received a copy of the GNU General Public License
 # along with The Agile Deployment Toolkit.  If not, see <http://gnu.org>.
 ###################################################################################
-
 set -eu
+umask 022
 
-if [ -r /home/homedir.dat ]; then
+if [ -r /home/homedir.dat ]
+then
 	HOME="$("${CAT:-cat}" /home/homedir.dat)"
-	[ -r "${HOME}/utilities/config/Environment.sh" ] && . "${HOME}/utilities/config/Environment.sh"
-elif [ -r /home/buildhome.dat ]; then
+	if [ -r "${HOME}/utilities/config/Environment.sh" ]
+	then
+		. "${HOME}/utilities/config/Environment.sh"
+	fi
+elif [ -r /home/buildhome.dat ]
+then
 	HOME="$("${CAT:-cat}" /home/buildhome.dat)"
-	[ -r "${HOME}/utilities/config/Environment.sh" ] && . "${HOME}/utilities/config/Environment.sh"
+	if [ -r "${HOME}/utilities/config/Environment.sh" ]
+	then
+		. "${HOME}/utilities/config/Environment.sh"
+	fi
 else
 	HOME="/root"
 fi
 
-if [ "${1:-}" = "-h" ] || [ "${1:-}" = "--help" ]; then
+if [ "${1:-}" = "-h" ] || [ "${1:-}" = "--help" ]
+then
 	"${GREP:-grep}" '^#:' "$0" | "${CUT:-cut}" -c 4-
 	exit 0
 fi
@@ -52,7 +61,7 @@ MYSQL_PORT="3306"
 BIND_ADDRESS="127.0.0.1"
 CLIENT_ONLY=0
 
-DRIVER_DIR="${HOME}/installation/mysql/drivers"
+DRIVER_DIR="${DRIVER_DIR:-${HOME}/installation/mysql/drivers}"
 
 DATADIR="/var/lib/mysql"
 LOGDIR="/var/log/mysql"
@@ -62,9 +71,9 @@ UNIT="/etc/systemd/system/mysql.service"
 TMP="${HOME}/runtime/tmp/mysql-install-$$"
 
 ARCH=""
-MYSQL_BIN=""
-MYSQLD_BIN=""
-MYSQLADMIN_BIN=""
+MYSQL_BIN="${MYSQL:-/usr/bin/mysql}"
+MYSQLD_BIN="/usr/sbin/mysqld"
+MYSQLADMIN_BIN="/usr/bin/mysqladmin"
 
 usage() {
 	"${CAT:-cat}" <<EOF
@@ -72,7 +81,7 @@ Usage: $0 [--driver tarball|nala|source] [--version VERSION] [OPTIONS]
 
 Optional:
   --driver DRIVER         Installation backend: tarball, nala, source (default: nala)
-  --version VERSION       Oracle MySQL version (e.g. 8.4.4; required for tarball)
+  --version VERSION       Oracle MySQL version (e.g. 8.4.4; required for tarball/source)
   --port PORT             MySQL port (default: 3306)
   --bind-address ADDRESS  Bind address (default: 127.0.0.1)
   --client-only           Install MySQL client binaries only (no server/daemon)
@@ -80,55 +89,105 @@ Optional:
 EOF
 }
 
-cleanup() {
-	"${RM:-rm}" -rf "$TMP"
+die() {
+	"${PRINTF:-printf}" "ERROR: %s\n" "$*" >&2
+	exit 1
 }
 
-die() { "${PRINTF:-printf}" "ERROR: %s\n" "$*" >&2; exit 1; }
-log() { "${PRINTF:-printf}" "\n==> %s\n" "$*"; }
+log() {
+	"${PRINTF:-printf}" "\n==> %s\n" "$*"
+}
 
+cleanup() {
+	if [ -n "${TMP:-}" ] && [ -d "${TMP}" ]
+	then
+		"${RM:-rm}" -rf "${TMP}"
+	fi
+}
 
 validate_arguments() {
-	while [ "$#" -gt 0 ]; do
+	while [ "$#" -gt 0 ]
+	do
 		case "$1" in
-			--driver)       [ "$#" -ge 2 ] || die "Missing driver argument."; DRIVER="$2"; shift 2 ;;
-			--version)      [ "$#" -ge 2 ] || die "Missing version argument."; MYSQL_VERSION="$2"; shift 2 ;;
-			--port)         [ "$#" -ge 2 ] || die "Missing port argument."; MYSQL_PORT="$2"; shift 2 ;;
-			--bind-address) [ "$#" -ge 2 ] || die "Missing bind-address argument."; BIND_ADDRESS="$2"; shift 2 ;;
-			--client-only)  CLIENT_ONLY=1; shift ;;
-			-h|--help)      usage; exit 0 ;;
-			*)              usage >&2; die "Unknown argument: $1" ;;
+			--driver)
+				[ "$#" -ge 2 ] || die "Missing driver argument."
+				DRIVER="$2"
+				shift 2
+				;;
+			--version)
+				[ "$#" -ge 2 ] || die "Missing version argument."
+				MYSQL_VERSION="$2"
+				shift 2
+				;;
+			--port)
+				[ "$#" -ge 2 ] || die "Missing port argument."
+				MYSQL_PORT="$2"
+				shift 2
+				;;
+			--bind-address)
+				[ "$#" -ge 2 ] || die "Missing bind-address argument."
+				BIND_ADDRESS="$2"
+				shift 2
+				;;
+			--client-only)
+				CLIENT_ONLY=1
+				shift
+				;;
+			-h|--help)
+				usage
+				exit 0
+				;;
+			*)
+				usage >&2
+				die "Unknown argument: $1"
+				;;
 		esac
 	done
 
-	case "$DRIVER" in
-		tarball|nala|source) ;;
-		*) die "Unsupported driver: $DRIVER (expected: tarball, nala, source)" ;;
+	case "${DRIVER}" in
+		tarball|nala|source)
+			;;
+		*)
+			die "Unsupported driver: ${DRIVER} (expected: tarball, nala, source)"
+			;;
 	esac
 
-	if [ -n "$MYSQL_VERSION" ]; then
-		case "$MYSQL_VERSION" in
-			*[!0-9.]*|.*|*.|*..*) die "Invalid MySQL version." ;;
+	if [ -n "${MYSQL_VERSION}" ]
+	then
+		case "${MYSQL_VERSION}" in
+			*[!0-9.]*|.*|*.|*..*)
+				die "Invalid MySQL version: ${MYSQL_VERSION}"
+				;;
 		esac
 	fi
 
-	case "$MYSQL_PORT" in
-		""|*[!0-9]*|0*) die "Invalid port." ;;
+	case "${MYSQL_PORT}" in
+		""|*[!0-9]*|0*)
+			die "Invalid port: ${MYSQL_PORT}"
+			;;
 	esac
-	[ "${#MYSQL_PORT}" -le 5 ] && [ "$MYSQL_PORT" -le 65535 ] || die "Port must be between 1 and 65535."
+	if [ "${#MYSQL_PORT}" -gt 5 ] || [ "${MYSQL_PORT}" -gt 65535 ]
+	then
+		die "Port must be between 1 and 65535."
+	fi
 
-	case "$BIND_ADDRESS" in
-		""|*[!0123456789abcdefABCDEF:.]*) die "Invalid bind address." ;;
+	case "${BIND_ADDRESS}" in
+		""|*[!0123456789abcdefABCDEF:.]*)
+			die "Invalid bind address: ${BIND_ADDRESS}"
+			;;
 	esac
 }
 
 check_environment() {
 	[ "$("${ID:-id}" -u)" -eq 0 ] || die "Run as root."
 
-	ARCH="$("$UNAME" -m)"
-	case "$ARCH" in
-		x86_64|aarch64) ;;
-		*) die "Unsupported architecture: $ARCH" ;;
+	ARCH="$("${UNAME}" -m)"
+	case "${ARCH}" in
+		x86_64|aarch64)
+			;;
+		*)
+			die "Unsupported architecture: ${ARCH}"
+			;;
 	esac
 
 	[ -r "${DRIVER_DIR}/${DRIVER}.sh" ] || die "Driver file not found: ${DRIVER_DIR}/${DRIVER}.sh"
@@ -136,74 +195,90 @@ check_environment() {
 }
 
 check_dependencies() {
-	REQUIRED_CMDS="${GREP:-grep} ${AWK:-awk} ${FIND:-find} ${MKDIR:-mkdir} ${CHOWN:-chown} ${CHMOD:-chmod} ${LN:-ln}"
-	[ "$CLIENT_ONLY" -eq 0 ] && REQUIRED_CMDS="$REQUIRED_CMDS ${SYSTEMCTL:-systemctl} $GETENT ${ID:-id} $GROUPADD $USERADD $JOURNALCTL"
+	set -- "${GREP:-grep}" "${AWK:-awk}" "${FIND:-find}" "${MKDIR:-mkdir}" "${CHOWN:-chown}" "${CHMOD:-chmod}" "${LN:-ln}"
+	if [ "${CLIENT_ONLY}" -eq 0 ]
+	then
+		set -- "$@" "${SYSTEMCTL:-systemctl}" "${GETENT}" "${ID:-id}" "${GROUPADD}" "${USERADD}" "${JOURNALCTL}"
+	fi
 
-	for CMD in $REQUIRED_CMDS; do
-		command -v "$CMD" >/dev/null 2>&1 || die "Missing dependency: $CMD"
+	for CMD in "$@"
+	do
+		command -v "${CMD}" >/dev/null 2>&1 || die "Missing dependency: ${CMD}"
 	done
 
 	driver_check_dependencies
 }
 
 check_existing_installation() {
-	log "Checking for existing installations (driver: $DRIVER)"
+	log "Checking for existing installations (driver: ${DRIVER})"
 
-	if [ "$CLIENT_ONLY" -eq 0 ]; then
-		if "${SYSTEMCTL:-systemctl}" is-active --quiet mysql.service 2>/dev/null; then
+	if [ "${CLIENT_ONLY}" -eq 0 ]
+	then
+		if "${SYSTEMCTL:-systemctl}" is-active --quiet mysql.service 2>/dev/null
+		then
 			die "MySQL service is already running."
 		fi
-		if [ -d "$DATADIR" ]; then
-			[ -z "$("${FIND:-find}" "$DATADIR" -mindepth 1 -maxdepth 1 -print -quit)" ] ||
-				die "Database directory is not empty: $DATADIR"
+		if [ -d "${DATADIR}" ]
+		then
+			if [ -n "$("${FIND:-find}" "${DATADIR}" -mindepth 1 -maxdepth 1 -print -quit)" ]
+			then
+				die "Database directory is not empty: ${DATADIR}"
+			fi
 		fi
 	fi
 
-	[ ! -e "$CONFIG_FILE" ] || die "Existing provisioning configuration: $CONFIG_FILE"
+	[ ! -e "${CONFIG_FILE}" ] || die "Existing provisioning configuration: ${CONFIG_FILE}"
 	driver_check_existing
 }
 
 prepare_environment() {
-	"${MKDIR:-mkdir}" -p "$TMP"
+	"${MKDIR:-mkdir}" -p "${TMP}"
+	"${CHMOD:-chmod}" 700 "${TMP}"
 
-	if [ "$CLIENT_ONLY" -eq 0 ] && [ "$DRIVER" != "nala" ]; then
+	if [ "${CLIENT_ONLY}" -eq 0 ] && [ "${DRIVER}" != "nala" ]
+	then
 		log "Checking mysql system account"
-		"$GETENT" group mysql >/dev/null 2>&1 || "$GROUPADD" --system mysql
-		"${ID:-id}" mysql >/dev/null 2>&1 || "$USERADD" --system --gid mysql --home-dir /nonexistent --shell /usr/sbin/nologin mysql
+		"${GETENT}" group mysql >/dev/null 2>&1 || "${GROUPADD}" --system mysql
+		"${ID:-id}" mysql >/dev/null 2>&1 || "${USERADD}" --system --gid mysql --home-dir /nonexistent --shell /usr/sbin/nologin mysql
 		"${ID:-id}" mysql >/dev/null 2>&1 || die "Failed to create mysql user."
 	fi
 }
 
-acquire_software()  { driver_acquire_software; }
-install_software()  { driver_install_software; }
+acquire_software() {
+	driver_acquire_software
+}
+
+install_software() {
+	driver_install_software
+}
 
 configure_software() {
 	log "Writing shared MySQL configuration"
-	"${MKDIR:-mkdir}" -p "$CONFIGDIR/conf.d" "$CONFIGDIR/mysql.conf.d"
+	"${MKDIR:-mkdir}" -p "${CONFIGDIR}/conf.d" "${CONFIGDIR}/mysql.conf.d"
 
-	"${MKDIR:-mkdir}" -p "$DATADIR" "$LOGDIR"
-	"${CHOWN:-chown}" -R mysql:mysql "$DATADIR" "$LOGDIR"
-	"${CHMOD:-chmod}" 750 "$DATADIR" "$LOGDIR"
-
-	if [ "$DRIVER" != "nala" ]; then
-		"${CAT:-cat}" > "$CONFIGDIR/my.cnf" <<EOF
+	if [ "${DRIVER}" != "nala" ]
+	then
+		"${CAT:-cat}" > "${CONFIGDIR}/my.cnf" <<EOF
 [client]
-port = $MYSQL_PORT
+port = ${MYSQL_PORT}
 socket = /run/mysqld/mysqld.sock
 
-!includedir $CONFIGDIR/conf.d/
-!includedir $CONFIGDIR/mysql.conf.d/
+!includedir ${CONFIGDIR}/conf.d/
+!includedir ${CONFIGDIR}/mysql.conf.d/
 EOF
-		"${LN:-ln}" -sfn "$CONFIGDIR/my.cnf" /etc/my.cnf
+		"${LN:-ln}" -sfn "${CONFIGDIR}/my.cnf" /etc/my.cnf
 	fi
 
-	[ "$CLIENT_ONLY" -eq 0 ] || return 0
+	[ "${CLIENT_ONLY}" -eq 0 ] || return 0
 
-	"${MKDIR:-mkdir}" -p "$DATADIR" "$LOGDIR"
-	"${CAT:-cat}" > "$CONFIG_FILE" <<EOF
+	"${MKDIR:-mkdir}" -p "${DATADIR}" "${LOGDIR}"
+	"${CHOWN:-chown}" -R mysql:mysql "${DATADIR}" "${LOGDIR}"
+	"${CHMOD:-chmod}" 750 "${DATADIR}" "${LOGDIR}"
+
+	"${CAT:-cat}" > "${CONFIG_FILE}" <<EOF
 [mysqld]
-port = $MYSQL_PORT
-bind-address = $BIND_ADDRESS
+port = ${MYSQL_PORT}
+bind-address = ${BIND_ADDRESS}
 character-set-server = utf8mb4
 collation-server = utf8mb4_0900_ai_ci
 local-infile = 0
@@ -215,16 +290,19 @@ EOF
 
 apply_permissions() {
 	log "Applying MySQL filesystem permissions"
-	"${CHOWN:-chown}" -R root:root "$CONFIGDIR"
-	"${CHMOD:-chmod}" 755 "$CONFIGDIR" "$CONFIGDIR/conf.d" "$CONFIGDIR/mysql.conf.d"
-	[ -f "$CONFIGDIR/my.cnf" ] && "${CHMOD:-chmod}" 644 "$CONFIGDIR/my.cnf"
+	"${CHOWN:-chown}" -R root:root "${CONFIGDIR}"
+	"${CHMOD:-chmod}" 755 "${CONFIGDIR}" "${CONFIGDIR}/conf.d" "${CONFIGDIR}/mysql.conf.d"
+	if [ -f "${CONFIGDIR}/my.cnf" ]
+	then
+		"${CHMOD:-chmod}" 644 "${CONFIGDIR}/my.cnf"
+	fi
 
-	[ "$CLIENT_ONLY" -eq 0 ] || return 0
+	[ "${CLIENT_ONLY}" -eq 0 ] || return 0
 
-	"${CHMOD:-chmod}" 644 "$CONFIG_FILE"
-	"${CHOWN:-chown}" -R mysql:mysql "$DATADIR" "$LOGDIR"
-	"${CHMOD:-chmod}" 750 "$DATADIR" "$LOGDIR"
-	"${FIND:-find}" "$LOGDIR" -type f -exec "${CHMOD:-chmod}" 640 {} +
+	"${CHMOD:-chmod}" 644 "${CONFIG_FILE}"
+	"${CHOWN:-chown}" -R mysql:mysql "${DATADIR}" "${LOGDIR}"
+	"${CHMOD:-chmod}" 750 "${DATADIR}" "${LOGDIR}"
+	"${FIND:-find}" "${LOGDIR}" -type f -exec "${CHMOD:-chmod}" 640 {} +
 
 	"${MKDIR:-mkdir}" -p /run/mysqld
 	"${CHOWN:-chown}" mysql:mysql /run/mysqld
@@ -232,38 +310,42 @@ apply_permissions() {
 }
 
 register_services() {
-	[ "$CLIENT_ONLY" -eq 0 ] || return 0
+	[ "${CLIENT_ONLY}" -eq 0 ] || return 0
 	driver_register_services
 	"${SYSTEMCTL:-systemctl}" daemon-reload
 	"${SYSTEMCTL:-systemctl}" enable mysql.service || die "Failed to enable MySQL service."
 }
 
 activate_services() {
-	[ "$CLIENT_ONLY" -eq 0 ] || return 0
+	[ "${CLIENT_ONLY}" -eq 0 ] || return 0
 
 	log "Starting MySQL (waiting for sd_notify readiness)"
-	if ! "${SYSTEMCTL:-systemctl}" restart mysql.service; then
-		"$JOURNALCTL" -u mysql.service -n 50 --no-pager >&2
-		[ ! -f "$LOGDIR/error.log" ] || "${CAT:-cat}" "$LOGDIR/error.log" >&2
+	if ! "${SYSTEMCTL:-systemctl}" restart mysql.service
+	then
+		"${JOURNALCTL}" -u mysql.service -n 50 --no-pager >&2 || true
+		if [ -f "${LOGDIR}/error.log" ]
+		then
+			"${CAT:-cat}" "${LOGDIR}/error.log" >&2
+		fi
 		die "MySQL failed to start."
 	fi
 }
 
 verify_installation() {
-	log "Verifying installation (driver: $DRIVER)"
-	"$MYSQL_BIN" --version
+	log "Verifying installation (driver: ${DRIVER})"
+	"${MYSQL_BIN}" --version
 
-	if [ "$CLIENT_ONLY" -eq 0 ]; then
+	if [ "${CLIENT_ONLY}" -eq 0 ]
+	then
 		"${SYSTEMCTL:-systemctl}" is-active --quiet mysql.service || die "MySQL service is not active."
-		"$MYSQLADMIN_BIN" --no-defaults --protocol=socket --socket=/run/mysqld/mysqld.sock ping >/dev/null 2>&1 ||
-			die "MySQL socket unresponsive."
-		"${PRINTF:-printf}" "Oracle MySQL (%s) ready on %s:%s\n" "$DRIVER" "$BIND_ADDRESS" "$MYSQL_PORT"
+		"${MYSQLADMIN_BIN}" --no-defaults --protocol=socket --socket=/run/mysqld/mysqld.sock ping >/dev/null 2>&1 || die "MySQL socket unresponsive."
+		"${PRINTF:-printf}" "Oracle MySQL (%s) ready on %s:%s\n" "${DRIVER}" "${BIND_ADDRESS}" "${MYSQL_PORT}"
 	else
-		"${PRINTF:-printf}" "Oracle MySQL client (%s) ready.\n" "$DRIVER"
+		"${PRINTF:-printf}" "Oracle MySQL client (%s) ready.\n" "${DRIVER}"
 	fi
 }
 
-trap cleanup 0
+trap cleanup EXIT
 trap 'exit 1' HUP INT TERM
 
 validate_arguments "$@"
@@ -278,4 +360,6 @@ apply_permissions
 register_services
 activate_services
 verify_installation
+
+
 

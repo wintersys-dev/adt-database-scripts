@@ -6,6 +6,8 @@
 #: Date:        19/12/2026
 #: Version:     1.0
 #:
+#: Requires:    wget ca-certificates openssl libreadline8 libicu-dev libssl3 zlib1g libxml2 libxslt1.1 libldap2 libpam0g
+#:
 #: Usage:       . "${HOME}/installation/postgres/drivers/tarball.sh"
 ###################################################################################
 # License Agreement:

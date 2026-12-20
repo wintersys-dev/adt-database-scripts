@@ -48,6 +48,8 @@ CURRENT="${BASE}/current"
 DATA_DIR="/usr/local/pgsql/data"
 PG_USER="postgres"
 SERVICE_NAME="postgresql"
+DRIVER_SELF_DIR="${DRIVER_DIR:-${HOME}/installation/postgres_drivers}"
+PG_MANIFEST_FILE="${PG_MANIFEST_FILE:-${DRIVER_SELF_DIR}/postgresql_configure.manifest}"
 
 # Browser-proof URL assembly
 PG_SCHEME="https"
@@ -69,6 +71,7 @@ BUILD_JOBS="1"
 # ==================================================
 
 driver_check_dependencies() {
+	[ -r "$PG_MANIFEST_FILE" ] || die "PostgreSQL configure manifest not found: $PG_MANIFEST_FILE"
 	[ -n "${PG_VERSION:-}" ] || die "--version is required for --driver source (e.g. 17.4 or 18.1)"
 
 	for CMD in "${WGET:-wget}" "${TAR:-tar}" "${SHA256SUM:-sha256sum}" "$MAKE" "$CC" "$NPROC" "$USERADD" "$GROUPADD" "$GETENT" "$SU" "$LDCONFIG" "${AWK:-awk}" "${GREP:-grep}" "${SED:-sed}" "${CUT:-cut}" "${LN:-ln}"; do
@@ -153,17 +156,21 @@ driver_install_software() {
 
 	"${MKDIR:-mkdir}" -p "$RELEASES"
 
-	# Allow custom configure flags via PG_CONFIGURE_OPTS while keeping safe defaults
-	DEFAULT_OPTS="--prefix=${RELEASE_DIR} --with-openssl --with-readline --with-zlib"
-	EXTRA_OPTS="${PG_CONFIGURE_OPTS:-}"
+	MANIFEST_OPTS="$(
+		"${SED:-sed}" -e 's/#.*$//' -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' "$PG_MANIFEST_FILE" \
+			| "${GREP:-grep}" -v '^$' \
+			| "${TR:-tr}" '\n' ' '
+	)"
+	ALL_OPTS="--prefix=${RELEASE_DIR} ${MANIFEST_OPTS} ${PG_CONFIGURE_OPTS:-}"
 
-	log "Configuring PostgreSQL ${RESOLVED_PG_FULL} (jobs: ${BUILD_JOBS})"
+	log "Configuring PostgreSQL ${RESOLVED_PG_FULL} using ${PG_MANIFEST_FILE} (jobs: ${BUILD_JOBS})"
 	(
 		cd "$SRC_DIR"
-		./configure $DEFAULT_OPTS $EXTRA_OPTS >/dev/null || exit 1
+		./configure $ALL_OPTS >/dev/null || exit 1
 		"$MAKE" -j"$BUILD_JOBS" world-bin >/dev/null || exit 1
 		"$MAKE" install-world-bin >/dev/null || exit 1
 	) || die "PostgreSQL source compilation failed"
+
 
 	"${CHOWN:-chown}" -R root:root "$RELEASE_DIR"
 	"${CHMOD:-chmod}" -R 755 "$BASE" "$RELEASES" "$RELEASE_DIR"

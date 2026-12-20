@@ -6,6 +6,8 @@
 #: Date:        19/12/2026
 #: Version:     1.0
 #:
+#: Requires:    build-essential pkg-config wget ca-certificates libreadline-dev zlib1g-dev libssl-dev libicu-dev bison flex
+#:
 #: Usage:       . "${HOME}/installation/postgres/drivers/source.sh"
 ###################################################################################
 # License Agreement:

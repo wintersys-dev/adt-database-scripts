@@ -43,7 +43,7 @@ APT_CACHE="${APT_CACHE:-$(command -v apt-cache 2>/dev/null || "${PRINTF:-printf}
 DPKG_QUERY="${DPKG_QUERY:-$(command -v dpkg-query 2>/dev/null || "${PRINTF:-printf}" '/usr/bin/dpkg-query')}"
 
 DRIVER_DIR="${DRIVER_DIR:-${HOME}/installation/mariadb/drivers}"
-NALA_WRAPPER="${HOME}/installation/nala_wrapper.sh"
+NALA_WRAPPER="${NALA_WRAPPER:-${HOME}/installation/nala_wrapper.sh}"
 MARIADB_BIN="${MARIADB:-/usr/bin/mariadb}"
 MARIADBD_BIN="/usr/sbin/mariadbd"
 MARIADB_ADMIN_BIN="/usr/bin/mariadb-admin"
@@ -51,6 +51,7 @@ MARIADB_ADMIN_BIN="/usr/bin/mariadb-admin"
 # Assemble MariaDB repository setup URL dynamically so browser auto-linkers never truncate it
 MARIADB_SCHEME="https"
 REPO_SETUP_URL="$("${PRINTF:-printf}" "%s://%s.%s.%s/downloads/mariadb/mariadb_repo_setup" "${MARIADB_SCHEME}" "r" "mariadb" "com")"
+MARIADB_REPO_SETUP_SHA256="${MARIADB_REPO_SETUP_SHA256:-}"
 
 LOOKUP=""
 MAJOR_MINOR=""
@@ -60,9 +61,9 @@ MAJOR_MINOR=""
 # ==================================================
 
 driver_check_dependencies() {
-	[ -x "${NALA_WRAPPER}" ] || die "Missing nala_wrapper.sh: ${NALA_WRAPPER}"
+	[ -x "${NALA_WRAPPER}" ] || die "Missing or non-executable nala_wrapper.sh: ${NALA_WRAPPER}"
 
-	for CMD in "${APT_CACHE}" "${DPKG_QUERY}" "${WGET:-wget}" "${AWK:-awk}" "${GREP:-grep}" "${CUT:-cut}" "${NALA:-nala}"
+	for CMD in "${APT_CACHE}" "${DPKG_QUERY}" "${WGET:-wget}" "${SHA256SUM:-sha256sum}" "${HEAD:-head}" "${AWK:-awk}" "${GREP:-grep}" "${CUT:-cut}" "${NALA:-nala}"
 	do
 		command -v "${CMD}" >/dev/null 2>&1 || die "Missing dependency: ${CMD}"
 	done
@@ -102,8 +103,23 @@ driver_acquire_software() {
 	if ! "${APT_CACHE}" madison "${LOOKUP}" 2>/dev/null | "${GREP:-grep}" -q "${MARIADB_VERSION}"
 	then
 		WORK_DIR="${TMP:-/tmp}"
-		"${WGET:-wget}" -q -O "${WORK_DIR}/mariadb_repo_setup" "${REPO_SETUP_URL}" || die "Failed to download mariadb_repo_setup"
-		/bin/sh "${WORK_DIR}/mariadb_repo_setup" --mariadb-server-version="mariadb-${MAJOR_MINOR}" </dev/null
+		SETUP_SCRIPT="${WORK_DIR}/mariadb_repo_setup"
+
+		log "Downloading mariadb_repo_setup for MariaDB ${MAJOR_MINOR}"
+		"${WGET:-wget}" -q -O "${SETUP_SCRIPT}" "${REPO_SETUP_URL}" || die "Failed to download mariadb_repo_setup"
+		[ -s "${SETUP_SCRIPT}" ] || die "Downloaded mariadb_repo_setup is empty"
+
+		if [ -n "${MARIADB_REPO_SETUP_SHA256}" ]
+		then
+			"${PRINTF:-printf}" '%s  %s\n' "${MARIADB_REPO_SETUP_SHA256}" "${SETUP_SCRIPT}" | "${SHA256SUM:-sha256sum}" -c - || die "SHA-256 verification failed for mariadb_repo_setup"
+		else
+			# Sanity check that the downloaded payload is a valid MariaDB setup shell script
+			"${HEAD:-head}" -n 1 "${SETUP_SCRIPT}" | "${GREP:-grep}" -q '^#!.*sh' || die "Downloaded mariadb_repo_setup does not have a valid shell shebang"
+			"${GREP:-grep}" -q '^version=' "${SETUP_SCRIPT}" || die "Downloaded mariadb_repo_setup missing expected version header"
+		fi
+
+		"${CHMOD:-chmod}" 700 "${SETUP_SCRIPT}"
+		/bin/sh "${SETUP_SCRIPT}" --mariadb-server-version="mariadb-${MAJOR_MINOR}" </dev/null
 		DEBIAN_FRONTEND=noninteractive "${NALA:-nala}" update </dev/null
 	fi
 }
@@ -153,6 +169,8 @@ driver_configure_backend() {
 driver_register_services() {
 	:
 }
+
+
 
 
 

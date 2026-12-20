@@ -80,6 +80,10 @@ Optional:
 EOF
 }
 
+cleanup() {
+	"${RM:-rm}" -rf "$TMP"
+}
+
 die() { "${PRINTF:-printf}" "ERROR: %s\n" "$*" >&2; exit 1; }
 log() { "${PRINTF:-printf}" "\n==> %s\n" "$*"; }
 

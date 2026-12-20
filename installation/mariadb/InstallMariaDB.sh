@@ -178,6 +178,26 @@ validate_arguments() {
 	esac
 }
 
+#check_environment() {
+#	[ "$("${ID:-id}" -u)" -eq 0 ] || die "Run as root."
+#
+#	ARCH="$("${UNAME}" -m)"
+#	case "${ARCH}" in
+#		x86_64|aarch64)
+#			;;
+#		*)
+#			die "Unsupported architecture: ${ARCH}"
+#			;;
+#	esac
+#
+#	[ -r "${DRIVER_DIR}/${DRIVER}.sh" ] || die "Driver file not found: ${DRIVER_DIR}/${DRIVER}.sh"
+#
+#	packages=$("${GREP} '^#: Requires' ${DRIVER_DIR}/${DRIVER} | ${SED} -e 's/.*Requires//' -e 's/^[[:blank:]]*//'")
+#	DEBIAN_FRONTEND=noninteractive "${EAT_MY_DATA}" "${HOME}/installation/nala_wrapper.sh" install "${packages}"
+#	
+#	. "${DRIVER_DIR}/${DRIVER}.sh"
+#}
+
 check_environment() {
 	[ "$("${ID:-id}" -u)" -eq 0 ] || die "Run as root."
 
@@ -190,12 +210,27 @@ check_environment() {
 			;;
 	esac
 
-	[ -r "${DRIVER_DIR}/${DRIVER}.sh" ] || die "Driver file not found: ${DRIVER_DIR}/${DRIVER}.sh"
+	DRIVER_FILE="${DRIVER_DIR}/${DRIVER}.sh"
+	[ -r "${DRIVER_FILE}" ] || die "Driver file not found: ${DRIVER_FILE}"
 
-	packages=$("${GREP} '^#: Requires' ${DRIVER_DIR}/${DRIVER} | ${SED} -e 's/.*Requires//' -e 's/^[[:blank:]]*//'")
-	DEBIAN_FRONTEND=noninteractive "${EAT_MY_DATA}" "${HOME}/installation/nala_wrapper.sh" install "${packages}"
-	
-	. "${DRIVER_DIR}/${DRIVER}.sh"
+	REQUIRED_PACKAGES="$(
+		"${GREP:-grep}" '^#: Requires:' "${DRIVER_FILE}" 2>/dev/null \
+			| "${SED:-sed}" -e 's/^#: Requires:[[:space:]]*//' \
+			| "${TR:-tr}" '\n' ' ' \
+			|| true
+	)"
+
+	if [ -n "${REQUIRED_PACKAGES}" ]
+	then
+		NALA_WRAPPER="${NALA_WRAPPER:-${HOME}/installation/nala_wrapper.sh}"
+		[ -x "${NALA_WRAPPER}" ] || die "Missing or non-executable nala_wrapper.sh: ${NALA_WRAPPER}"
+		log "Installing driver prerequisites: ${REQUIRED_PACKAGES}"
+		# Word splitting is intentional here for space-separated package list
+		# shellcheck disable=SC2086
+		"${NALA_WRAPPER}" install -y ${REQUIRED_PACKAGES} || die "Failed to install driver prerequisites"
+	fi
+
+	. "${DRIVER_FILE}"
 }
 
 check_dependencies() {

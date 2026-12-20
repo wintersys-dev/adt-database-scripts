@@ -191,7 +191,9 @@ check_environment() {
 	esac
 
 	[ -r "${DRIVER_DIR}/${DRIVER}.sh" ] || die "Driver file not found: ${DRIVER_DIR}/${DRIVER}.sh"
-#	packages=$("${GREP} '^#: Requires' ${DRIVER_DIR}/${DRIVER} | ${SED} -e 's/.*Requires//' -e 's/^[[:blank:]]*//'")
+
+	packages=$("${GREP} '^#: Requires' ${DRIVER_DIR}/${DRIVER} | ${SED} -e 's/.*Requires//' -e 's/^[[:blank:]]*//'")
+	DEBIAN_FRONTEND=noninteractive "${EAT_MY_DATA}" "${HOME}/installation/nala_wrapper.sh" install "${packages}"
 	
 	. "${DRIVER_DIR}/${DRIVER}.sh"
 }

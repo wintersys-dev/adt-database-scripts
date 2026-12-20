@@ -1,12 +1,11 @@
 #!/bin/sh
 #: Name:        InstallCoreSoftware.sh
-#: Purpose:     This will install all software on the database. If you add new software that
+#: Purpose:     Install core base software on the database server.
 #: Author:      Peter Winter
-#: Date:        16/12/2026 
+#: Date:        20/12/2026
 #: Version:     1.0
 #:
-#: Usage:       InstallCoreSoftware.sh [options]
-#:              InstallCoreSoftware.sh [-h|--help]
+#: Usage:       InstallCoreSoftware.sh [-h|--help]
 ###################################################################################
 # License Agreement:
 # This file is part of The Wintersys Agile Deployment Toolkit.
@@ -20,48 +19,63 @@
 # GNU General Public License for more details.
 # You should have received a copy of the GNU General Public License
 # along with The Agile Deployment Toolkit.  If not, see <http://gnu.org>.
-############################################################################
-set -e
+###################################################################################
+set -eu
 
-HOME="$(cat /home/homedir.dat)"
-[ -r "${HOME}/utilities/config/Environment.sh" ] && . "${HOME}/utilities/config/Environment.sh"
-
-if [ "${1}" = "-h" ] || [ "${1}" = "--help" ]
+if [ -r /home/homedir.dat ]
 then
-        "${GREP:-grep}" '^#:' "$0" | "${CUT:-cut}" -c 4-
-        exit 0
+	HOME="$("${CAT:-cat}" /home/homedir.dat)"
+	if [ -r "${HOME}/utilities/config/Environment.sh" ]
+	then
+		. "${HOME}/utilities/config/Environment.sh"
+	fi
+elif [ -r /home/buildhome.dat ]
+then
+	HOME="$("${CAT:-cat}" /home/buildhome.dat)"
+	if [ -r "${HOME}/utilities/config/Environment.sh" ]
+	then
+		. "${HOME}/utilities/config/Environment.sh"
+	fi
+else
+	HOME="/root"
 fi
 
-if [ ! -d ${HOME}/logs/installation/ ]
+if [ "${1:-}" = "-h" ] || [ "${1:-}" = "--help" ]
 then
-        "${MKDIR}" -p ${HOME}/logs/installation/
+	"${GREP:-grep}" '^#:' "$0" | "${CUT:-cut}" -c 4-
+	exit 0
+fi
+
+if [ ! -d "${HOME}/logs/installation" ]
+then
+	"${MKDIR:-mkdir}" -p "${HOME}/logs/installation"
 fi
 
 check_build_style_script="${HOME}/utilities/config/CheckBuildStyle.sh"
+nala_wrapper="${HOME}/installation/nala_wrapper.sh"
+install_log="${HOME}/logs/installation/core_install-$("${DATE:-date}" +%Y%m%d%H%M%S).log"
 
-install_log="${HOME}/logs/installation/core_install-$(${DATE} | ${SED} 's/ //g')"
-"${ECHO}" "INSTALLING BASE SOFTWARE, status of the upgrade process is located at ${install_log}" 
-"${ECHO}" "THIS WILL TAKE A FEW MINUTES, PLEASE WAIT"
-"${YES}" | "${DPKG}" --configure -a
-DEBIAN_FRONTEND=noninteractive "${APT_GET}" update -y -qq
-DEBIAN_FRONTEND=noninteractive "${APT_GET}" install -y -qq nala eatmydata apt-utils >>${install_log} 2>&1
+"${PRINTF:-printf}" "INSTALLING BASE SOFTWARE, status of the upgrade process is located at %s\n" "${install_log}"
+"${PRINTF:-printf}" "THIS WILL TAKE A FEW MINUTES, PLEASE WAIT\n"
 
+"${nala_wrapper}" update >>"${install_log}" 2>&1
+"${nala_wrapper}" install -y nala eatmydata apt-utils >>"${install_log}" 2>&1
 
 if [ "$("${check_build_style_script}" 'FIREWALL:ufw')" = "1" ]
 then
-        ${HOME}/installation/InstallUFW.sh
+	"${HOME}/installation/InstallUFW.sh" >>"${install_log}" 2>&1
 elif [ "$("${check_build_style_script}" 'FIREWALL:iptables')" = "1" ]
 then
-        ${HOME}/installation/InstallIPTables.sh
+	"${HOME}/installation/InstallIPTables.sh" >>"${install_log}" 2>&1
 fi
 
-#DEBIAN_FRONTEND=noninteractive "${EAT_MY_DATA}" "${NALA}" install -y --no-install-recommends curl jq psmisc s3cmd rclone python3 python3-venv python3-pip >>"${install_log}" 2>&1
-DEBIAN_FRONTEND=noninteractive "${EAT_MY_DATA}" "${HOME}/installation/nala_wrapper.sh" install -y --no-install-recommends curl jq psmisc s3cmd rclone python3 python3-venv python3-pip >>"${install_log}" 2>&1
+"${nala_wrapper}" install -y --no-install-recommends curl jq psmisc s3cmd rclone python3 python3-venv python3-pip >>"${install_log}" 2>&1
 
 "${HOME}/installation/InstallS5CMD.sh" >>"${install_log}" 2>&1
 "${HOME}/services/datastore/InitialiseDatastoreSettings.sh" >>"${install_log}" 2>&1
-"${HOME}/installation/InstallBaseSoftwarePackages.sh" >>"${install_log}" 2>&1 
-"${HOME}/installation/InstallOptionalSoftware.sh" >>"${install_log}" 2>&1 
+"${HOME}/installation/InstallBaseSoftwarePackages.sh" >>"${install_log}" 2>&1
+"${HOME}/installation/InstallOptionalSoftware.sh" >>"${install_log}" 2>&1
+
 
 
 

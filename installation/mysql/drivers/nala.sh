@@ -83,8 +83,24 @@ driver_check_dependencies() {
 		MAJOR_MINOR="$("${PRINTF:-printf}" '%s' "${MYSQL_VERSION}" | "${CUT:-cut}" -d. -f1,2)"
 	fi
 
-	REPO_SERIES="mysql-${MAJOR_MINOR}-lts"
+	case "${MAJOR_MINOR}" in
+		8.0)
+			REPO_SERIES="mysql-8.0"
+			;;
+		8.4|9.7)
+			REPO_SERIES="mysql-${MAJOR_MINOR}-lts"
+			;;
+		*)
+			if [ "${MYSQL_RELEASE_TRACK:-}" = "lts" ]
+			then
+				REPO_SERIES="mysql-${MAJOR_MINOR}-lts"
+			else
+				REPO_SERIES="mysql-innovation"
+			fi
+			;;
+	esac
 }
+
 
 driver_check_existing() {
 	if "${DPKG_QUERY}" -W -f='${db:Status-Abbrev}' "${LOOKUP}" 2>/dev/null | "${GREP:-grep}" -q '^ii'

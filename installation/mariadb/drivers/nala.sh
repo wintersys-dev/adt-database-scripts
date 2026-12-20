@@ -63,10 +63,11 @@ MAJOR_MINOR=""
 driver_check_dependencies() {
 	[ -x "${NALA_WRAPPER}" ] || die "Missing or non-executable nala_wrapper.sh: ${NALA_WRAPPER}"
 
-	for CMD in "${APT_CACHE}" "${DPKG_QUERY}" "${WGET:-wget}" "${SHA256SUM:-sha256sum}" "${HEAD:-head}" "${AWK:-awk}" "${GREP:-grep}" "${CUT:-cut}" "${NALA:-nala}"
+	for CMD in "${APT_CACHE}" "${DPKG_QUERY}" "${WGET:-wget}" "${SHA256SUM:-sha256sum}" "${HEAD:-head}" "${AWK:-awk}" "${GREP:-grep}" "${CUT:-cut}"
 	do
 		command -v "${CMD}" >/dev/null 2>&1 || die "Missing dependency: ${CMD}"
 	done
+
 
 	if [ "${CLIENT_ONLY:-0}" -eq 1 ]
 	then
@@ -118,9 +119,10 @@ driver_acquire_software() {
 			"${GREP:-grep}" -q '^version=' "${SETUP_SCRIPT}" || die "Downloaded mariadb_repo_setup missing expected version header"
 		fi
 
+		# In driver_acquire_software():
 		"${CHMOD:-chmod}" 700 "${SETUP_SCRIPT}"
 		/bin/sh "${SETUP_SCRIPT}" --mariadb-server-version="mariadb-${MAJOR_MINOR}" </dev/null
-		DEBIAN_FRONTEND=noninteractive "${NALA:-nala}" update </dev/null
+		"${NALA_WRAPPER}" update
 	fi
 }
 

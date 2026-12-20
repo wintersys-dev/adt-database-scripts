@@ -1,0 +1,10 @@
+# Wintersys Agile Deployment Toolkit - Oracle MySQL CMake Build Manifest
+# One CMake option per line. Blank lines and # comments are ignored.
+
+-DWITH_SSL=system
+-DWITH_ZLIB=system
+-DWITH_SYSTEMD=1
+-DWITH_UNIT_TESTS=OFF
+-DFORCE_INSOURCE_BUILD=OFF
+# -DWITH_ROUTER=OFF
+# -DWITH_NDB=OFF

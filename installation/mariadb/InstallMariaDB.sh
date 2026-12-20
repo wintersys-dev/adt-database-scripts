@@ -191,6 +191,8 @@ check_environment() {
 	esac
 
 	[ -r "${DRIVER_DIR}/${DRIVER}.sh" ] || die "Driver file not found: ${DRIVER_DIR}/${DRIVER}.sh"
+#	packages=$("${GREP} '^#: Requires' ${DRIVER_DIR}/${DRIVER} | ${SED} -e 's/.*Requires//' -e 's/^[[:blank:]]*//'")
+	
 	. "${DRIVER_DIR}/${DRIVER}.sh"
 }
 

@@ -5,6 +5,7 @@
 #: Author:      Peter Winter
 #: Date:        19/12/2026
 #: Version:     1.0
+#: Requires:    ca-certificates curl gnupg
 #:
 #: Usage:       . "${HOME}/installation/mariadb/drivers/nala.sh"
 ###################################################################################

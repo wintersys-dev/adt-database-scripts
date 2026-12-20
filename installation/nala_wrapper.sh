@@ -1,58 +1,120 @@
 #!/bin/sh
+#: Name:        nala_wrapper.sh
+#: Purpose:     Fast, resilient, idempotent wrapper for Nala / apt-get with
+#:              unattended-upgrades and dpkg lock protection in The Wintersys
+#:              Agile Deployment Toolkit.
+#: Author:      Peter Winter
+#: Date:        19/12/2026
+#: Version:     1.0
+#:
+#: Usage:       ${HOME}/installation/nala_wrapper.sh <nala-args...>
+###################################################################################
+# License Agreement:
+# This file is part of The Wintersys Agile Deployment Toolkit.
+# The Agile Deployment Toolkit is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+# The Agile Deployment Toolkit is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+# You should have received a copy of the GNU General Public License
+# along with The Agile Deployment Toolkit.  If not, see <http://gnu.org>.
+###################################################################################
 set -eu
 
-# ==================================================
-# Fast, resilient, idempotent wrapper for Nala / apt-get
-# with unattended-upgrades / apt-daily protection
-# ==================================================
+if [ -r /home/homedir.dat ]
+then
+	HOME="$("${CAT:-cat}" /home/homedir.dat)"
+	if [ -r "${HOME}/utilities/config/Environment.sh" ]
+	then
+		. "${HOME}/utilities/config/Environment.sh"
+	fi
+fi
+
+if [ "${1:-}" = "-h" ] || [ "${1:-}" = "--help" ]
+then
+	"${GREP:-grep}" '^#:' "$0" | "${CUT:-cut}" -c 4-
+	exit 0
+fi
+
+# Fallback resolution for binaries not defined in Environment.sh
+FLOCK="${FLOCK:-$(command -v flock 2>/dev/null || "${PRINTF:-printf}" '/usr/bin/flock')}"
+DPKG="${DPKG:-$(command -v dpkg 2>/dev/null || "${PRINTF:-printf}" '/usr/bin/dpkg')}"
+SLEEP="${SLEEP:-$(command -v sleep 2>/dev/null || "${PRINTF:-printf}" '/bin/sleep')}"
+EATMYDATA="${EATMYDATA:-$(command -v eatmydata 2>/dev/null || true)}"
+DEBCONF_SET_SELECTIONS="${DEBCONF_SET_SELECTIONS:-$(command -v debconf-set-selections 2>/dev/null || true)}"
 
 LOCK_FILE="/run/lock/nala-wrapper.lock"
 MAX_RETRIES=5
 RETRY_DELAY=5
 EXTERNAL_LOCK_TIMEOUT=180
 
-if [ "$#" -eq 0 ]; then
-        echo "Usage: $0 <nala-args...>" >&2
-        exit 1
+die() {
+	"${PRINTF:-printf}" "ERROR: %s\n" "$*" >&2
+	exit 1
+}
+
+if [ "$#" -eq 0 ]
+then
+	"${PRINTF:-printf}" "Usage: %s <nala-args...>\n" "$0" >&2
+	exit 1
 fi
+
+[ "$("${ID:-id}" -u)" -eq 0 ] || die "nala_wrapper.sh must be run as root."
+command -v "${FLOCK}" >/dev/null 2>&1 || die "Missing dependency: ${FLOCK}"
+command -v "${DPKG}" >/dev/null 2>&1 || die "Missing dependency: ${DPKG}"
 
 # Select nala if available, otherwise fall back to apt-get
-if command -v nala >/dev/null 2>&1; then
-        PKG_MGR="nala"
+if command -v "${NALA:-nala}" >/dev/null 2>&1
+then
+	PKG_MGR="${NALA:-nala}"
+elif command -v "${APT_GET:-apt-get}" >/dev/null 2>&1
+then
+	PKG_MGR="${APT_GET:-apt-get}"
 else
-        PKG_MGR="apt-get"
+	die "Neither nala nor apt-get is available."
 fi
 
-# Use eatmydata if available to bypass slow fsync() calls during dpkg extraction
-RUN_PREFIX=""
-if command -v eatmydata >/dev/null 2>&1; then
-        RUN_PREFIX="eatmydata"
-fi
+# Helper to run commands with eatmydata when available to avoid slow fsync() calls
+run_with_eatmydata() {
+	if [ -n "${EATMYDATA}" ] && command -v "${EATMYDATA}" >/dev/null 2>&1
+	then
+		"${EATMYDATA}" "$@"
+	else
+		"$@"
+	fi
+}
 
 # 1. Acquire atomic wrapper lock
-mkdir -p /run/lock
-exec 9>"$LOCK_FILE"
-if ! flock -n 9; then
-        echo "Waiting for another wrapper instance to complete..."
-        flock -x 9
+"${MKDIR:-mkdir}" -p /run/lock
+exec 9>"${LOCK_FILE}"
+if ! "${FLOCK}" -n 9
+then
+	"${PRINTF:-printf}" "Waiting for another wrapper instance to complete...\n"
+	"${FLOCK}" -x 9
 fi
 
 # 2. Disable background apt-daily / unattended-upgrades timers permanently so they never fire mid-provision or on cloned snapshots
-if command -v systemctl >/dev/null 2>&1; then
-        systemctl disable --now apt-daily.timer apt-daily-upgrade.timer >/dev/null 2>&1 || true
+if command -v "${SYSTEMCTL:-systemctl}" >/dev/null 2>&1
+then
+	"${SYSTEMCTL:-systemctl}" disable --now apt-daily.timer apt-daily-upgrade.timer >/dev/null 2>&1 || true
 fi
 
 # 3. Wait up to 180s for any already-running apt-daily / unattended-upgrades process to finish
-if [ -e /var/lib/dpkg/lock-frontend ]; then
-        exec 8>/var/lib/dpkg/lock-frontend
-        if ! flock -n 8; then
-                echo "Waiting for background apt/unattended-upgrades process to release dpkg lock..."
-                if ! flock -w "$EXTERNAL_LOCK_TIMEOUT" -x 8; then
-                        echo "ERROR: Timed out waiting for /var/lib/dpkg/lock-frontend after ${EXTERNAL_LOCK_TIMEOUT}s." >&2
-                        exit 1
-                fi
-        fi
-        exec 8>&-
+if [ -e /var/lib/dpkg/lock-frontend ]
+then
+	exec 8>/var/lib/dpkg/lock-frontend
+	if ! "${FLOCK}" -n 8
+	then
+		"${PRINTF:-printf}" "Waiting for background apt/unattended-upgrades process to release dpkg lock...\n"
+		if ! "${FLOCK}" -w "${EXTERNAL_LOCK_TIMEOUT}" -x 8
+		then
+			die "Timed out waiting for /var/lib/dpkg/lock-frontend after ${EXTERNAL_LOCK_TIMEOUT}s."
+		fi
+	fi
+	exec 8>&-
 fi
 
 # 4. Repair any interrupted dpkg state before starting
@@ -60,65 +122,83 @@ export DEBIAN_FRONTEND=noninteractive
 export NEEDRESTART_MODE=a
 export INITRD=No
 
-if command -v debconf-set-selections >/dev/null 2>&1; then
-        printf 'man-db man-db/auto-update boolean false\n' | debconf-set-selections 2>/dev/null || true
+if [ -n "${DEBCONF_SET_SELECTIONS}" ] && command -v "${DEBCONF_SET_SELECTIONS}" >/dev/null 2>&1
+then
+	"${PRINTF:-printf}" 'man-db man-db/auto-update boolean false\n' | "${DEBCONF_SET_SELECTIONS}" 2>/dev/null || true
 fi
 
-$RUN_PREFIX dpkg --configure -a </dev/null >/dev/null 2>&1 || true
+run_with_eatmydata "${DPKG}" --configure -a </dev/null >/dev/null 2>&1 || true
 
 # Map nala-specific subcommands when falling back to apt-get
-if [ "$PKG_MGR" = "apt-get" ] && [ "$1" = "full-upgrade" ]; then
-        shift
-        set -- dist-upgrade "$@"
-fi
+case "${PKG_MGR}" in
+	*apt-get)
+		if [ "$1" = "full-upgrade" ]
+		then
+			shift
+			set -- dist-upgrade "$@"
+		fi
+		;;
+esac
 
 # Ensure -y is passed for mutating actions so stdin EOF never aborts a prompt
-AUTO_YES=""
 case "$1" in
-        install|upgrade|dist-upgrade|full-upgrade|remove|purge|autoremove)
-                case " $* " in
-                        *" -y "*|*" --yes "*|*" --assume-yes "*) ;;
-                        *) AUTO_YES="-y" ;;
-                esac
-                ;;
+	install|upgrade|dist-upgrade|full-upgrade|remove|purge|autoremove)
+		HAS_YES=0
+		for ARG in "$@"
+		do
+			case "${ARG}" in
+				-y|--yes|--assume-yes)
+					HAS_YES=1
+					;;
+			esac
+		done
+		if [ "${HAS_YES}" -eq 0 ]
+		then
+			set -- "$@" -y
+		fi
+		;;
 esac
 
 # 5. Execute package manager with safe argument forwarding and self-healing retries
 ATTEMPT=1
 LAST_STATUS=1
 
-while [ "$ATTEMPT" -le "$MAX_RETRIES" ]; do
-        echo "Executing: ${PKG_MGR} $* (attempt ${ATTEMPT}/${MAX_RETRIES})"
-        LAST_STATUS=0
+while [ "${ATTEMPT}" -le "${MAX_RETRIES}" ]
+do
+	"${PRINTF:-printf}" "Executing: %s %s (attempt %s/%s)\n" "${PKG_MGR}" "$*" "${ATTEMPT}" "${MAX_RETRIES}"
+	LAST_STATUS=0
 
-        case "$1" in
-                install|upgrade|dist-upgrade|full-upgrade)
-                        $RUN_PREFIX "$PKG_MGR" "$@" $AUTO_YES \
-                                -o Dpkg::Options::="--force-confdef" \
-                                -o Dpkg::Options::="--force-confold" \
-                                </dev/null || LAST_STATUS=$?
-                        ;;
-                *)
-                        $RUN_PREFIX "$PKG_MGR" "$@" $AUTO_YES </dev/null || LAST_STATUS=$?
-                        ;;
-        esac
+	case "$1" in
+		install|upgrade|dist-upgrade|full-upgrade)
+			run_with_eatmydata "${PKG_MGR}" "$@" \
+				-o Dpkg::Options::="--force-confdef" \
+				-o Dpkg::Options::="--force-confold" \
+				</dev/null || LAST_STATUS=$?
+			;;
+		*)
+			run_with_eatmydata "${PKG_MGR}" "$@" </dev/null || LAST_STATUS=$?
+			;;
+	esac
 
-        if [ "$LAST_STATUS" -eq 0 ]; then
-                exit 0
-        fi
+	if [ "${LAST_STATUS}" -eq 0 ]
+	then
+		exit 0
+	fi
 
-        echo "Warning: '${PKG_MGR} $*' failed (attempt ${ATTEMPT}/${MAX_RETRIES}, exit code: ${LAST_STATUS})." >&2
+	"${PRINTF:-printf}" "Warning: '%s %s' failed (attempt %s/%s, exit code: %s).\n" "${PKG_MGR}" "$*" "${ATTEMPT}" "${MAX_RETRIES}" "${LAST_STATUS}" >&2
 
-        if [ "$ATTEMPT" -lt "$MAX_RETRIES" ]; then
-                echo "Repairing dpkg state and refreshing package lists before retry..." >&2
-                $RUN_PREFIX dpkg --configure -a </dev/null >/dev/null 2>&1 || true
-                "$PKG_MGR" update </dev/null >/dev/null 2>&1 || true
-                sleep "$RETRY_DELAY"
-        fi
+	if [ "${ATTEMPT}" -lt "${MAX_RETRIES}" ]
+	then
+		"${PRINTF:-printf}" "Repairing dpkg state and refreshing package lists before retry...\n" >&2
+		run_with_eatmydata "${DPKG}" --configure -a </dev/null >/dev/null 2>&1 || true
+		"${PKG_MGR}" update </dev/null >/dev/null 2>&1 || true
+		"${SLEEP}" "${RETRY_DELAY}"
+	fi
 
-        ATTEMPT=$((ATTEMPT + 1))
+	ATTEMPT=$(( ATTEMPT + 1 ))
 done
 
-echo "ERROR: '${PKG_MGR} $*' failed after ${MAX_RETRIES} attempts." >&2
-exit "$LAST_STATUS"
+"${PRINTF:-printf}" "ERROR: '%s %s' failed after %s attempts.\n" "${PKG_MGR}" "$*" "${MAX_RETRIES}" >&2
+exit "${LAST_STATUS}"
+
 

@@ -55,7 +55,9 @@ then
         ${HOME}/installation/InstallIPTables.sh
 fi
 
-DEBIAN_FRONTEND=noninteractive "${EAT_MY_DATA}" "${NALA}" install -y --no-install-recommends curl jq psmisc s3cmd rclone python3 python3-venv python3-pip >>"${install_log}" 2>&1
+#DEBIAN_FRONTEND=noninteractive "${EAT_MY_DATA}" "${NALA}" install -y --no-install-recommends curl jq psmisc s3cmd rclone python3 python3-venv python3-pip >>"${install_log}" 2>&1
+DEBIAN_FRONTEND=noninteractive "${EAT_MY_DATA}" "${HOME}/installation/nala_wrapper.sh" install -y --no-install-recommends curl jq psmisc s3cmd rclone python3 python3-venv python3-pip >>"${install_log}" 2>&1
+
 "${HOME}/installation/InstallS5CMD.sh" >>"${install_log}" 2>&1
 "${HOME}/services/datastore/InitialiseDatastoreSettings.sh" >>"${install_log}" 2>&1
 "${HOME}/installation/InstallBaseSoftwarePackages.sh" >>"${install_log}" 2>&1 

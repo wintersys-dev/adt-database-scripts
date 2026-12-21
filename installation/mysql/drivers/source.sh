@@ -162,6 +162,7 @@ driver_install_software() {
 	WORK_DIR="${TMP:-/tmp}"
 	SRC_DIR="${WORK_DIR}/${RELEASE_NAME}"
 	BUILD_DIR="${WORK_DIR}/${RELEASE_NAME}-build"
+	BUILD_LOG="${WORK_DIR}/cmake-build.log"
 
 	DECOMPRESS_BIN="${GZIP:-gzip}"
 	if command -v "${PIGZ}" >/dev/null 2>&1
@@ -177,7 +178,8 @@ driver_install_software() {
 	"${MKDIR:-mkdir}" -p "${RELEASES}" "${BUILD_DIR}"
 
 	MANIFEST_OPTS="$(
-		"${SED:-sed}" -e 's/#.*$//' -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' "${MYSQL_MANIFEST_FILE}" \
+		"${TR:-tr}" -d '\r' < "${MYSQL_MANIFEST_FILE}" \
+			| "${SED:-sed}" -e 's/#.*$//' -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' \
 			| "${GREP:-grep}" -v '^$' \
 			| "${TR:-tr}" '\n' ' '
 	)"
@@ -199,14 +201,18 @@ driver_install_software() {
 	ALL_CMAKE_ARGS="${CMAKE_ARGS} ${MYSQL_CMAKE_OPTS:-}"
 
 	log "Configuring and compiling Oracle MySQL ${MYSQL_VERSION} using ${MYSQL_MANIFEST_FILE} (jobs: ${BUILD_JOBS})"
-	(
+	if ! (
 		cd "${BUILD_DIR}" || exit 1
 		# Word splitting is intentional here for CMake flag list
 		# shellcheck disable=SC2086
-		"${CMAKE}" "${SRC_DIR}" ${ALL_CMAKE_ARGS} >/dev/null || exit 1
-		"${MAKE}" -j"${BUILD_JOBS}" >/dev/null || exit 1
-		"${MAKE}" install >/dev/null || exit 1
-	) || die "Oracle MySQL source compilation failed"
+		"${CMAKE}" "${SRC_DIR}" ${ALL_CMAKE_ARGS} >"${BUILD_LOG}" 2>&1 || exit 1
+		"${MAKE}" -j"${BUILD_JOBS}" >>"${BUILD_LOG}" 2>&1 || exit 1
+		"${MAKE}" install >>"${BUILD_LOG}" 2>&1 || exit 1
+	)
+	then
+		"${GREP:-grep}" -n -C 8 "CMake Error" "${BUILD_LOG}" >&2 || "${TAIL:-tail}" -n 40 "${BUILD_LOG}" >&2 || true
+		die "Oracle MySQL source compilation failed"
+	fi
 
 	"${CHOWN:-chown}" -R root:root "${RELEASE_DIR}"
 	"${CHMOD:-chmod}" -R 755 "${BASE}" "${RELEASES}" "${RELEASE_DIR}"
@@ -228,6 +234,7 @@ driver_install_software() {
 		"${LN:-ln}" -sf "${CURRENT}/bin/mysqld" /usr/sbin/mysqld
 	fi
 }
+
 
 driver_configure_backend() {
 	[ "${CLIENT_ONLY:-0}" -eq 0 ] || return 0

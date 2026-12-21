@@ -144,7 +144,7 @@ driver_install_software() {
 	SRC_DIR="${WORK_DIR}/postgresql-${RESOLVED_PG_FULL}"
 
 	log "Extracting source archive ${ARCHIVE}"
-	"${TAR:-tar}" -xzf "${WORK_DIR}/${ARCHIVE}" -C "${WORK_DIR}" || die "Failed to extract ${ARCHIVE}"
+	TAR_OPTIONS="" /usr/bin/tar -xzf "${WORK_DIR}/${ARCHIVE}" -C "${WORK_DIR}" || die "Failed to extract ${ARCHIVE}"
 
 	[ -d "${SRC_DIR}" ] || die "Extracted source directory not found: ${SRC_DIR}"
 

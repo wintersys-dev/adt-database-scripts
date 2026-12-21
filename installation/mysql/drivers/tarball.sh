@@ -147,11 +147,11 @@ driver_install_software() {
 	if [ "${CLIENT_ONLY:-0}" -eq 1 ]
 	then
 		"${MKDIR:-mkdir}" -p "${RELEASE_DIR}"
-		"${XZ}" -dc "${WORK_DIR}/${ARCHIVE}" | "${TAR:-tar}" -xf - -C "${RELEASE_DIR}" --strip-components=1 \
+		TAR_OPTIONS="" "${XZ}" -dc "${WORK_DIR}/${ARCHIVE}" | TAR_OPTIONS="" /usr/bin/tar -xf - -C "${RELEASE_DIR}" --strip-components=1 \
 			--wildcards '*/bin/mysql' '*/bin/mysqladmin' '*/bin/mysqldump' '*/bin/mysqlcheck' '*/lib/*'
 	else
 		"${MKDIR:-mkdir}" -p "${RELEASES}"
-		"${XZ}" -dc "${WORK_DIR}/${ARCHIVE}" | "${TAR:-tar}" -xf - -C "${RELEASES}"
+		TAR_OPTIONS="" "${XZ}" -dc "${WORK_DIR}/${ARCHIVE}" | TAR_OPTIONS="" /usr/bin/tar -xf - -C "${RELEASES}"
 	fi
 
 	"${CHOWN:-chown}" -R root:root "${RELEASE_DIR}"

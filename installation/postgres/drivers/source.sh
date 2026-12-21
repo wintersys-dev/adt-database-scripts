@@ -159,14 +159,38 @@ driver_install_software() {
 	ALL_OPTS="--prefix=${RELEASE_DIR} ${MANIFEST_OPTS} ${PG_CONFIGURE_OPTS:-}"
 
 	log "Configuring PostgreSQL ${RESOLVED_PG_FULL} using ${PG_MANIFEST_FILE} (jobs: ${BUILD_JOBS})"
-	(
+	if ! (
 		cd "${SRC_DIR}" || exit 1
 		# Word splitting is intentional here for configure flag list
 		# shellcheck disable=SC2086
-		./configure ${ALL_OPTS} >/dev/null || exit 1
-		"${MAKE}" -j"${BUILD_JOBS}" world-bin >/dev/null || exit 1
-		"${MAKE}" install-world-bin >/dev/null || exit 1
-	) || die "PostgreSQL source compilation failed"
+		./configure ${ALL_OPTS} >"${BUILD_LOG}" 2>&1 || exit 1
+
+		"${PRINTF:-printf}" "Configure complete; compiling...\n"
+		"${MAKE}" -j"${BUILD_JOBS}" world-bin 2>&1 \
+			| "${TEE:-tee}" -a "${BUILD_LOG}" \
+			| "${AWK:-awk}" '
+				/Entering directory/ {
+					dir = $0
+					sub(/^.*\/src\//, "src/", dir)
+					sub(/\x27.*$/, "", dir)
+					if (dir ~ /^src\/(common|port|backend|bin\/[^\/]+|pl\/[^\/]+|interfaces\/libpq)$/ && !seen[dir]++) {
+						printf "  -> Building %s\n", dir
+						fflush()
+					}
+				}
+			'
+
+		# Verify world-bin build finished cleanly before installing
+		"${GREP:-grep}" -q 'PostgreSQL, contrib, and documentation successfully made' "${BUILD_LOG}" || exit 1
+
+		"${PRINTF:-printf}" "Installing compiled binaries...\n"
+		"${MAKE}" install-world-bin >>"${BUILD_LOG}" 2>&1 || exit 1
+	)
+	then
+		"${TAIL:-tail}" -n 40 "${BUILD_LOG}" >&2 || true
+		die "PostgreSQL source compilation failed"
+	fi
+
 
 	"${CHOWN:-chown}" -R root:root "${RELEASE_DIR}"
 	"${CHMOD:-chmod}" -R 755 "${BASE}" "${RELEASES}" "${RELEASE_DIR}"

@@ -200,7 +200,7 @@ driver_install_software() {
 	fi
 	ALL_CMAKE_ARGS="${CMAKE_ARGS} ${MYSQL_CMAKE_OPTS:-}"
 
-	log "Configuring and compiling MariaDB ${MARIADB_VERSION} using ${MARIADB_MANIFEST_FILE} (jobs: ${BUILD_JOBS})"
+	log "Configuring and compiling MySQL ${MYSQL_VERSION} using ${MYSQL_MANIFEST_FILE} (jobs: ${BUILD_JOBS})"
 	if ! (
 		cd "${BUILD_DIR}" || exit 1
 		# Word splitting is intentional here for CMake flag list

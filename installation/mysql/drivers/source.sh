@@ -6,7 +6,7 @@
 #: Date:        19/12/2026
 #: Version:     1.0
 #:
-#: Requires:    build-essential cmake pkg-config wget ca-certificates libssl-dev libncurses-dev libtirpc-dev rpcsvc-proto bison flex libudev-dev libsystemd-dev
+#: Requires:    build-essential cmake pkg-config wget ca-certificates libssl-dev libncurses-dev libtirpc-dev rpcsvc-proto bison flex libudev-dev libsystemd-dev systemd-dev
 #:
 #: Usage:       . "${HOME}/installation/mysql/drivers/source.sh"
 ###################################################################################

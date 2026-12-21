@@ -200,7 +200,7 @@ driver_install_software() {
 	fi
 	ALL_CMAKE_ARGS="${CMAKE_ARGS} ${MYSQL_CMAKE_OPTS:-}"
 
-	log "Configuring and compiling MySQL ${MYSQL_VERSION} using ${MYSQL_MANIFEST_FILE} (jobs: ${BUILD_JOBS})"
+	log "Configuring and compiling Oracle MySQL ${MYSQL_VERSION} using ${MYSQL_MANIFEST_FILE} (jobs: ${BUILD_JOBS})"
 	if ! (
 		cd "${BUILD_DIR}" || exit 1
 		# Word splitting is intentional here for CMake flag list
@@ -209,8 +209,11 @@ driver_install_software() {
 
 		"${PRINTF:-printf}" "CMake configuration complete; compiling...\n"
 		"${MAKE}" -j"${BUILD_JOBS}" 2>&1 \
-			| "${TEE:-tee}" -a "${BUILD_LOG}" \
-			| "${AWK:-awk}" '
+			| "${AWK:-awk}" -v logf="${BUILD_LOG}" '
+				{
+					print $0 >> logf
+					fflush(logf)
+				}
 				/^\[[ 0-9]+%\]/ {
 					pct = $0
 					sub(/^\[[ ]*/, "", pct)
@@ -219,12 +222,13 @@ driver_install_software() {
 					if (pct >= last + 5 || pct == 100) {
 						print $0
 						fflush()
+						system("")
 						last = pct
 					}
 				}
 			'
 
-		# Verify make succeeded even inside the pipeline
+		# Verify make reached 100% even inside the POSIX pipeline
 		"${GREP:-grep}" -q '^\[100%\]' "${BUILD_LOG}" || exit 1
 
 		"${PRINTF:-printf}" "Installing compiled binaries...\n"
@@ -232,8 +236,9 @@ driver_install_software() {
 	)
 	then
 		"${GREP:-grep}" -n -C 8 "CMake Error" "${BUILD_LOG}" >&2 || "${TAIL:-tail}" -n 40 "${BUILD_LOG}" >&2 || true
-		die "MySQL source compilation failed"
+		die "Oracle MySQL source compilation failed"
 	fi
+
 
 
 	"${CHOWN:-chown}" -R root:root "${RELEASE_DIR}"

@@ -232,7 +232,7 @@ driver_install_software() {
 	)
 	then
 		"${GREP:-grep}" -n -C 8 "CMake Error" "${BUILD_LOG}" >&2 || "${TAIL:-tail}" -n 40 "${BUILD_LOG}" >&2 || true
-		die "MariaDB source compilation failed"
+		die "MySQL source compilation failed"
 	fi
 
 

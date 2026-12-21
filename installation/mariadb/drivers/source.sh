@@ -167,8 +167,8 @@ driver_install_software() {
                         | "${TR:-tr}" '\n' ' '
                 )"
 
-                PATH_ARGS="-DCMAKE_INSTALL_PREFIX=${RELEASE_DIR} -DMYSQL_DATADIR=${DATADIR} -DMYSQL_UNIX_ADDR=/run/mysqld/mysqld.sock -DSYSCONFDIR=/etc/mysql"
-                CMAKE_ARGS="${PATH_ARGS} ${MANIFEST_OPTS}"
+	        PATH_ARGS="-Wno-dev -DCMAKE_INSTALL_PREFIX=${RELEASE_DIR} -DMYSQL_DATADIR=${DATADIR} -DMYSQL_UNIX_ADDR=/run/mysqld/mysqld.sock -DSYSCONFDIR=/etc/mysql"
+	        CMAKE_ARGS="${PATH_ARGS} ${MANIFEST_OPTS}"
 
                 if [ "${CLIENT_ONLY:-0}" -eq 1 ]
                 then

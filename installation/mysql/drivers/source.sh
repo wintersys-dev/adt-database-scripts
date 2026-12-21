@@ -200,19 +200,41 @@ driver_install_software() {
 	fi
 	ALL_CMAKE_ARGS="${CMAKE_ARGS} ${MYSQL_CMAKE_OPTS:-}"
 
-	log "Configuring and compiling Oracle MySQL ${MYSQL_VERSION} using ${MYSQL_MANIFEST_FILE} (jobs: ${BUILD_JOBS})"
+	log "Configuring and compiling MariaDB ${MARIADB_VERSION} using ${MARIADB_MANIFEST_FILE} (jobs: ${BUILD_JOBS})"
 	if ! (
 		cd "${BUILD_DIR}" || exit 1
 		# Word splitting is intentional here for CMake flag list
 		# shellcheck disable=SC2086
 		"${CMAKE}" "${SRC_DIR}" ${ALL_CMAKE_ARGS} >"${BUILD_LOG}" 2>&1 || exit 1
-		"${MAKE}" -j"${BUILD_JOBS}" >>"${BUILD_LOG}" 2>&1 || exit 1
+
+		"${PRINTF:-printf}" "CMake configuration complete; compiling...\n"
+		"${MAKE}" -j"${BUILD_JOBS}" 2>&1 \
+			| "${TEE:-tee}" -a "${BUILD_LOG}" \
+			| "${AWK:-awk}" '
+				/^\[[ 0-9]+%\]/ {
+					pct = $0
+					sub(/^\[[ ]*/, "", pct)
+					sub(/%\].*$/, "", pct)
+					pct += 0
+					if (pct >= last + 5 || pct == 100) {
+						print $0
+						fflush()
+						last = pct
+					}
+				}
+			'
+
+		# Verify make succeeded even inside the pipeline
+		"${GREP:-grep}" -q '^\[100%\]' "${BUILD_LOG}" || exit 1
+
+		"${PRINTF:-printf}" "Installing compiled binaries...\n"
 		"${MAKE}" install >>"${BUILD_LOG}" 2>&1 || exit 1
 	)
 	then
 		"${GREP:-grep}" -n -C 8 "CMake Error" "${BUILD_LOG}" >&2 || "${TAIL:-tail}" -n 40 "${BUILD_LOG}" >&2 || true
-		die "Oracle MySQL source compilation failed"
+		die "MariaDB source compilation failed"
 	fi
+
 
 	"${CHOWN:-chown}" -R root:root "${RELEASE_DIR}"
 	"${CHMOD:-chmod}" -R 755 "${BASE}" "${RELEASES}" "${RELEASE_DIR}"

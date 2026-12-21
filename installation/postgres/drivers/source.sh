@@ -143,8 +143,9 @@ driver_install_software() {
 	WORK_DIR="${TMP:-/tmp}"
 	SRC_DIR="${WORK_DIR}/postgresql-${RESOLVED_PG_FULL}"
 
-	log "Extracting source archive ${ARCHIVE}"
-	TAR_OPTIONS="" /usr/bin/tar -xzf "${WORK_DIR}/${ARCHIVE}" -C "${WORK_DIR}" || die "Failed to extract ${ARCHIVE}"
+	log "Extracting Percona binaries to ${INSTALL_DIR}"
+	"${MKDIR:-mkdir}" -p "${INSTALL_DIR}"
+	TAR_OPTIONS="" /usr/bin/tar -xzf "${TARBALL_FILE}" -C "${INSTALL_DIR}" || die "Failed to extract ${TARBALL_FILE}"
 
 	[ -d "${SRC_DIR}" ] || die "Extracted source directory not found: ${SRC_DIR}"
 

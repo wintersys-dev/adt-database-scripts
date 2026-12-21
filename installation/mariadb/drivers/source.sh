@@ -5,7 +5,7 @@
 #: Author:      Peter Winter
 #: Date:        21/12/2026
 #: Version:     1.0
-#: Requires:    build-essential cmake pkg-config wget ca-certificates libssl-dev zlib1g-dev libsystemd-dev libncurses-dev libpcre2-dev bison flex python3 liburing-dev libaio-dev
+#: Requires:    build-essential cmake pkg-config wget ca-certificates libssl-dev zlib1g-dev libsystemd-dev libncurses-dev libpcre2-dev bison flex python3 liblz4-dev liburing-dev libaio-dev
 #:
 #: Usage:       . "${HOME}/installation/mariadb/drivers/source.sh"
 ###################################################################################

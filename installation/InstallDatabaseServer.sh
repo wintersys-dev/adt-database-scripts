@@ -78,7 +78,7 @@ then
         [ -n "$("${AWK:-/usr/bin/awk}" -F':' '/^MYSQL:tarball/' "${software_file}" 2>/dev/null | "${TR:-/usr/bin/tr}" -d ' ')" ] && driver="tarball"
 
         "${purge_mysql_db_server_script}" --remove-data
-        "${install_mysql_server_script}" --driver "${driver}" --version 9.7.4 --port "${DB_PORT:-3306}" --bind-address 0.0.0.0
+        "${install_mysql_server_script}" --driver "${driver}" --version 9.7.4.1 --port "${DB_PORT:-3306}" --bind-address 0.0.0.0
         #./InstallMariaDB.sh --driver nala    --version 9.7.4 --port 2035 --bind-address 0.0.0.0
         #./InstallMariaDB.sh --driver nix     --version 9.7.4 --port 2035 --bind-address 0.0.0.0
         #./InstallMariaDB.sh --driver tarball --version 9.7.4 --client-only

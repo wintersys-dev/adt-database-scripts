@@ -65,8 +65,15 @@ then
         [ -n "$("${AWK:-/usr/bin/awk}" -F':' '/^MARIADB:tarball/' "${software_file}" 2>/dev/null | "${TR:-/usr/bin/tr}" -d ' ')" ] && driver="tarball"
         [ -n "$("${AWK:-/usr/bin/awk}" -F':' '/^MARIADB:source/' "${software_file}" 2>/dev/null | "${TR:-/usr/bin/tr}" -d ' ')" ] && driver="source"
 
+
+        version="$("${AWK:-/usr/bin/awk}" -F':' '/^MARIADB:version/' "${software_file}" | "${AWK:-/usr/bin/awk}" -F':' '{print $NF}' 2>/dev/null | "${TR:-/usr/bin/tr}" -d ' ')"
+       
+        if [ "${version}" = "" ]
+        then
+                version="12.3.4"
+        fi
         "${purge_maria_db_server_script}" --remove-data
-        "${install_maria_db_server_script}" --driver "${driver}" --version 12.3.4 --port "${DB_PORT:-3306}" --bind-address 0.0.0.0
+        "${install_maria_db_server_script}" --driver "${driver}" --version ${version} --port "${DB_PORT:-3306}" --bind-address 0.0.0.0
         #--bypass-cache #beware of billing if you switch on cache
         #./InstallMariaDB.sh --driver nala    --version 11.8.10 --port 2035 --bind-address 0.0.0.0
         #./InstallMariaDB.sh --driver tarball --version 11.8.10 --client-only
@@ -76,9 +83,17 @@ if [ "$("${check_config_value_script}" DATABASEINSTALLATIONTYPE:DBaaS || true)" 
 then
         driver="nala"
         [ -n "$("${AWK:-/usr/bin/awk}" -F':' '/^MYSQL:tarball/' "${software_file}" 2>/dev/null | "${TR:-/usr/bin/tr}" -d ' ')" ] && driver="tarball"
+        [ -n "$("${AWK:-/usr/bin/awk}" -F':' '/^MYSQL:source/' "${software_file}" 2>/dev/null | "${TR:-/usr/bin/tr}" -d ' ')" ] && driver="source"
 
+        version="$("${AWK:-/usr/bin/awk}" -F':' '/^MYSQL:version/' "${software_file}" | "${AWK:-/usr/bin/awk}" -F':' '{print $NF}' 2>/dev/null | "${TR:-/usr/bin/tr}" -d ' ')"
+        
+        if [ "${version}" = "" ]
+        then
+                version="9.7.4.1"
+        fi
+        
         "${purge_mysql_db_server_script}" --remove-data
-        "${install_mysql_server_script}" --driver "${driver}" --version 9.7.4.1 --port "${DB_PORT:-3306}" --bind-address 0.0.0.0
+        "${install_mysql_server_script}" --driver "${driver}" --version "${version}" --port "${DB_PORT:-3306}" --bind-address 0.0.0.0
         #./InstallMariaDB.sh --driver nala    --version 9.7.4 --port 2035 --bind-address 0.0.0.0
         #./InstallMariaDB.sh --driver nix     --version 9.7.4 --port 2035 --bind-address 0.0.0.0
         #./InstallMariaDB.sh --driver tarball --version 9.7.4 --client-only
@@ -87,9 +102,18 @@ fi
 if [ "$("${check_config_value_script}" DATABASEINSTALLATIONTYPE:DBaaS || true)" = "0" ] && [ "$("${check_config_value_script}" DATABASEINSTALLATIONTYPE:Postgres || true)" = "1" ]
 then
         driver="nala"
-        #thereis no tarball for postgres
+        [ -n "$("${AWK:-/usr/bin/awk}" -F':' '/^Postgres:tarball/' "${software_file}" 2>/dev/null | "${TR:-/usr/bin/tr}" -d ' ')" ] && driver="tarball"
+        [ -n "$("${AWK:-/usr/bin/awk}" -F':' '/^Postgres:source/' "${software_file}" 2>/dev/null | "${TR:-/usr/bin/tr}" -d ' ')" ] && driver="source"
+
+        version="$("${AWK:-/usr/bin/awk}" -F':' '/^Postgres:version/' "${software_file}" | "${AWK:-/usr/bin/awk}" -F':' '{print $NF}' 2>/dev/null | "${TR:-/usr/bin/tr}" -d ' ')"
+        
+        if [ "${version}" = "" ]
+        then
+                version="18"
+        fi
+        
         "${purge_postgres_db_server_script}" --remove-data
-        "${install_postgres_script}" --driver "${driver}" --version 17 --port "${DB_PORT:-5432}" --bind-address 0.0.0.0
+        "${install_postgres_script}" --driver "${driver}" --version "${version}" --port "${DB_PORT:-5432}" --bind-address 0.0.0.0
         #./InstallPostgres.sh --driver nala    --version 17   --port 5432 --bind-address 0.0.0.0
         #./InstallPostgres.sh --driver nala --version 17.4 --client-only
 fi

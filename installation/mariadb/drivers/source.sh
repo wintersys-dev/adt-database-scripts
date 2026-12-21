@@ -67,7 +67,7 @@ driver_check_dependencies() {
         [ -r "${MARIADB_MANIFEST_FILE}" ] || die "MariaDB CMake manifest not found: ${MARIADB_MANIFEST_FILE}"
         [ -n "${MARIADB_VERSION:-}" ] || die "--version is required for --driver source (e.g. 11.8.10)"
 
-        for CMD in "${WGET:-wget}" "${TAR:-tar}" "${SHA256SUM:-sha256sum}" "${CMAKE}" "${MAKE}" "${CXX}" "${NPROC}" "${LDCONFIG}" "${GZIP:-gzip}" "${AWK:-awk}" "${SED:-sed}" "${TR:-tr}" "${TAIL:-tail}" "${LN:-ln}" "${MKDIR:-mkdir}" "${CHOWN:-chown}" "${CHMOD:-chmod}" 
+        for CMD in "${WGET:-wget}" "${TAR:-tar}" "${SHA256SUM:-sha256sum}" "${CMAKE}" "${MAKE}" "${CXX}" "${NPROC}" "${LDCONFIG}" "${GZIP:-gzip}" "${AWK:-awk}" "${SED:-sed}" "${TR:-tr}" "${TAIL:-tail}" "${TEE:-tee}" "${LN:-ln}" "${MKDIR:-mkdir}" "${CHOWN:-chown}" "${CHMOD:-chmod}" 
         do
                 command -v "${CMD}" >/dev/null 2>&1 || die "Missing build/system dependency: ${CMD}"
         done
@@ -176,23 +176,40 @@ driver_install_software() {
                 fi
                 ALL_CMAKE_ARGS="${CMAKE_ARGS} ${MARIADB_CMAKE_OPTS:-}"
 
-                log "Configuring and compiling MariaDB ${MARIADB_VERSION} using ${MARIADB_MANIFEST_FILE} (jobs: ${BUILD_JOBS})"
-                if ! (
-                        cd "${BUILD_DIR}" || exit 1
-                        # Word splitting is intentional here for CMake flag list
-                        # shellcheck disable=SC2086
-                        "${CMAKE}" "${SRC_DIR}" ${ALL_CMAKE_ARGS} >"${BUILD_LOG}" 2>&1 || exit 1
-                        "${MAKE}" -j"${BUILD_JOBS}" >>"${BUILD_LOG}" 2>&1 || exit 1
-                        "${MAKE}" install >>"${BUILD_LOG}" 2>&1 || exit 1
-                )
-        then
-                "${GREP:-grep}" -n -C 8 "CMake Error" "${BUILD_LOG}" >&2 || "${TAIL:-tail}" -n 40 "${BUILD_LOG}" >&2 || true
-                if [ -f "${SRC_DIR}/scripts/sys_schema/CMakeLists.txt" ]
-                then
-                        "${NL:-nl}" -ba "${SRC_DIR}/scripts/sys_schema/CMakeLists.txt" | "${SED:-sed}" -n '150,195p' >&2 || true
-                fi
-                die "MariaDB source compilation failed"
-                fi
+	log "Configuring and compiling MariaDB ${MARIADB_VERSION} using ${MARIADB_MANIFEST_FILE} (jobs: ${BUILD_JOBS})"
+	if ! (
+		cd "${BUILD_DIR}" || exit 1
+		# Word splitting is intentional here for CMake flag list
+		# shellcheck disable=SC2086
+		"${CMAKE}" "${SRC_DIR}" ${ALL_CMAKE_ARGS} >"${BUILD_LOG}" 2>&1 || exit 1
+
+		"${PRINTF:-printf}" "CMake configuration complete; compiling...\n"
+		"${MAKE}" -j"${BUILD_JOBS}" 2>&1 \
+			| "${TEE:-tee}" -a "${BUILD_LOG}" \
+			| "${AWK:-awk}" '
+				/^\[[ 0-9]+%\]/ {
+					pct = $0
+					sub(/^\[[ ]*/, "", pct)
+					sub(/%\].*$/, "", pct)
+					pct += 0
+					if (pct >= last + 5 || pct == 100) {
+						print $0
+						fflush()
+						last = pct
+					}
+				}
+			'
+
+		# Verify make reached 100% even inside the POSIX pipeline
+		"${GREP:-grep}" -q '^\[100%\]' "${BUILD_LOG}" || exit 1
+
+		"${PRINTF:-printf}" "Installing compiled binaries...\n"
+		"${MAKE}" install >>"${BUILD_LOG}" 2>&1 || exit 1
+	)
+	then
+		"${GREP:-grep}" -n -C 8 "CMake Error" "${BUILD_LOG}" >&2 || "${TAIL:-tail}" -n 40 "${BUILD_LOG}" >&2 || true
+		die "MariaDB source compilation failed"
+	fi
 
                 "${CHOWN:-chown}" -R root:root "${RELEASE_DIR}"
                 "${CHMOD:-chmod}" -R 755 "${BASE}" "${RELEASES}" "${RELEASE_DIR}"

@@ -163,7 +163,7 @@ driver_install_software() {
 	fi
 
 	log "Extracting ${ARCHIVE}"
-	"${DECOMPRESS_BIN}" -dc "${WORK_DIR}/${ARCHIVE}" | "${TAR:-tar}" -xf - -C "${WORK_DIR}" || die "Failed to extract ${ARCHIVE}"
+	TAR_OPTIONS="" "${DECOMPRESS_BIN}" -dc "${WORK_DIR}/${ARCHIVE}" | TAR_OPTIONS="" /usr/bin/tar -xf - -C "${WORK_DIR}" || die "Failed to extract ${ARCHIVE}"
 
 	[ -d "${SRC_DIR}" ] || die "Extracted source directory not found: ${SRC_DIR}"
 

@@ -3,7 +3,7 @@
 #: Purpose:     Modular PostgreSQL pluggable installer orchestrator for The Wintersys
 #:              Agile Deployment Toolkit.
 #: Author:      Peter Winter
-#: Date:        19/12/2026
+#: Date:        21/12/2026
 #: Version:     1.0
 #:
 #: Usage:       InstallPostgres.sh [--driver nala|tarball|source] [--version VERSION] [OPTIONS]
@@ -60,13 +60,12 @@ CLIENT_ONLY=0
 SERVICE_NAME="postgresql"
 
 DRIVER_DIR="${DRIVER_DIR:-${HOME}/installation/postgres/drivers}"
-TMP="${HOME}/runtime/tmp/postgres-install-$$"
+TMP="/var/tmp/postgres-install-$$"
 
 ARCH=""
 PSQL_BIN=""
 PG_ISREADY_BIN=""
 RESOLVED_PG_MAJOR=""
-
 usage() {
 	"${CAT:-cat}" <<EOF
 Usage: $0 [--driver nala|tarball|source] [--version VERSION] [OPTIONS]
@@ -169,6 +168,159 @@ validate_arguments() {
 			;;
 	esac
 }
+check_environment() {
+	[ "$("${ID:-id}" -u)" -eq 0 ] || die "Run as root."
+
+	ARCH="$("${UNAME}" -m)"
+	case "${ARCH}" in
+		x86_64|aarch64)
+			;;
+		*)
+			die "Unsupported architecture: ${ARCH}"
+			;;
+	esac
+
+	DRIVER_FILE="${DRIVER_DIR}/${DRIVER}.sh"
+	[ -r "${DRIVER_FILE}" ] || die "Driver file not found: ${DRIVER_FILE}"
+
+	REQUIRED_PACKAGES="$(
+		"${GREP:-grep}" '^#: Requires:' "${DRIVER_FILE}" 2>/dev/null \
+			| "${SED:-sed}" -e 's/^#: Requires:[[:space:]]*//' \
+			| "${TR:-tr}" '\n' ' ' \
+			|| true
+	)"
+
+	if [ -n "${REQUIRED_PACKAGES}" ]
+	then
+		NALA_WRAPPER="${NALA_WRAPPER:-${HOME}/installation/nala_wrapper.sh}"
+		[ -x "${NALA_WRAPPER}" ] || die "Missing or non-executable nala_wrapper.sh: ${NALA_WRAPPER}"
+		log "Installing driver prerequisites: ${REQUIRED_PACKAGES}"
+		# Word splitting is intentional here for space-separated package list
+		# shellcheck disable=SC2086
+		"${NALA_WRAPPER}" install -y ${REQUIRED_PACKAGES} || die "Failed to install driver prerequisites"
+	fi
+
+	. "${DRIVER_FILE}"
+}
+
+check_dependencies() {
+	set -- "${AWK:-awk}" "${GREP:-grep}" "${SED:-sed}" "${CUT:-cut}" "${TR:-tr}" "${FIND:-find}" "${MKDIR:-mkdir}" "${CHOWN:-chown}" "${CHMOD:-chmod}"
+	if [ "${CLIENT_ONLY}" -eq 0 ]
+	then
+		set -- "$@" "${SYSTEMCTL:-systemctl}" "${GETENT}" "${ID:-id}" "${JOURNALCTL}"
+	fi
+
+	for CMD in "$@"
+	do
+		command -v "${CMD}" >/dev/null 2>&1 || die "Missing dependency: ${CMD}"
+	done
+
+	driver_check_dependencies
+}
+
+check_existing_installation() {
+	log "Checking for existing PostgreSQL installations (driver: ${DRIVER})"
+
+	if [ "${CLIENT_ONLY}" -eq 0 ]
+	then
+		if "${SYSTEMCTL:-systemctl}" is-active --quiet "${SERVICE_NAME}.service" 2>/dev/null
+		then
+			die "PostgreSQL service (${SERVICE_NAME}.service) is already running."
+		fi
+	fi
+
+	driver_check_existing
+}
+
+prepare_environment() {
+	"${MKDIR:-mkdir}" -p "${TMP}"
+	"${CHMOD:-chmod}" 700 "${TMP}"
+}
+
+acquire_software() {
+	driver_acquire_software
+}
+
+install_software() {
+	driver_install_software
+}
+
+configure_software() {
+	[ "${CLIENT_ONLY}" -eq 0 ] || return 0
+
+	log "Configuring PostgreSQL ${RESOLVED_PG_MAJOR} cluster"
+	driver_configure_backend
+}
+
+apply_permissions() {
+	[ "${CLIENT_ONLY}" -eq 0 ] || return 0
+
+	log "Applying PostgreSQL filesystem permissions"
+	PG_CONF_DIR="/etc/postgresql/${RESOLVED_PG_MAJOR}/main"
+	PG_DATA_DIR="${DATA_DIR:-/var/lib/postgresql/${RESOLVED_PG_MAJOR}/main}"
+
+	if [ -d "${PG_CONF_DIR}" ]
+	then
+		"${CHOWN:-chown}" -R postgres:postgres "${PG_CONF_DIR}"
+		"${CHMOD:-chmod}" 750 "${PG_CONF_DIR}"
+	fi
+
+	if [ -d "${PG_DATA_DIR}" ]
+	then
+		"${CHOWN:-chown}" -R postgres:postgres "${PG_DATA_DIR}"
+		"${CHMOD:-chmod}" 700 "${PG_DATA_DIR}"
+	fi
+}
+
+register_services() {
+	[ "${CLIENT_ONLY}" -eq 0 ] || return 0
+
+	driver_register_services
+	"${SYSTEMCTL:-systemctl}" daemon-reload
+	"${SYSTEMCTL:-systemctl}" enable "${SERVICE_NAME}.service" || die "Failed to enable ${SERVICE_NAME}.service."
+}
+
+activate_services() {
+	[ "${CLIENT_ONLY}" -eq 0 ] || return 0
+
+	log "Starting PostgreSQL (${SERVICE_NAME}.service)"
+	if ! "${SYSTEMCTL:-systemctl}" restart "${SERVICE_NAME}.service"
+	then
+		"${JOURNALCTL}" -u "${SERVICE_NAME}.service" -n 50 --no-pager >&2 || true
+		die "PostgreSQL failed to start."
+	fi
+}
+
+verify_installation() {
+	log "Verifying PostgreSQL installation (driver: ${DRIVER})"
+	"${PSQL_BIN}" --version
+
+	if [ "${CLIENT_ONLY}" -eq 0 ]
+	then
+		"${SYSTEMCTL:-systemctl}" is-active --quiet "${SERVICE_NAME}.service" || die "PostgreSQL service (${SERVICE_NAME}.service) is not active."
+		"${PG_ISREADY_BIN}" -h 127.0.0.1 -p "${PG_PORT}" >/dev/null 2>&1 || die "PostgreSQL is not accepting connections on port ${PG_PORT}."
+		"${PRINTF:-printf}" "PostgreSQL %s (%s) ready on %s:%s\n" "${RESOLVED_PG_MAJOR}" "${DRIVER}" "${BIND_ADDRESS}" "${PG_PORT}"
+	else
+		"${PRINTF:-printf}" "PostgreSQL client (%s) ready.\n" "${DRIVER}"
+	fi
+}
+
+trap cleanup EXIT
+trap 'exit 1' HUP INT TERM
+
+validate_arguments "$@"
+check_environment
+check_dependencies
+check_existing_installation
+prepare_environment
+acquire_software
+install_software
+configure_software
+apply_permissions
+register_services
+activate_services
+verify_installation
+
 
 
 

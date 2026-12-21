@@ -78,6 +78,13 @@ driver_check_dependencies() {
 	done
 
 	MAJOR_MINOR="$("${PRINTF:-printf}" '%s' "${MYSQL_VERSION}" | "${CUT:-cut}" -d. -f1,2)"
+    case "${MYSQL_VERSION}" in
+    	*.*.*)
+        	;;
+        *.*)
+        	MYSQL_VERSION="${MYSQL_VERSION}.0"
+            ;;
+    esac
 	RELEASE_NAME="mysql-${MYSQL_VERSION}"
 	RELEASE_DIR="${RELEASES}/${RELEASE_NAME}"
 	ARCHIVE="${RELEASE_NAME}.tar.gz"

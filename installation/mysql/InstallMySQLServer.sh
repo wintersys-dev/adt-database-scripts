@@ -68,7 +68,7 @@ LOGDIR="/var/log/mysql"
 CONFIGDIR="/etc/mysql"
 CONFIG_FILE="${CONFIGDIR}/mysql.conf.d/99-provisioning.cnf"
 UNIT="/etc/systemd/system/mysql.service"
-TMP="${HOME}/runtime/tmp/mysql-install-$$"
+TMP="/var/tmp/mysql-install-$$"
 
 ARCH=""
 MYSQL_BIN="${MYSQL:-/usr/bin/mysql}"
@@ -209,8 +209,27 @@ check_environment() {
 			;;
 	esac
 
-	[ -r "${DRIVER_DIR}/${DRIVER}.sh" ] || die "Driver file not found: ${DRIVER_DIR}/${DRIVER}.sh"
-	. "${DRIVER_DIR}/${DRIVER}.sh"
+	DRIVER_FILE="${DRIVER_DIR}/${DRIVER}.sh"
+	[ -r "${DRIVER_FILE}" ] || die "Driver file not found: ${DRIVER_FILE}"
+
+	REQUIRED_PACKAGES="$(
+		"${GREP:-grep}" '^#: Requires:' "${DRIVER_FILE}" 2>/dev/null \
+			| "${SED:-sed}" -e 's/^#: Requires:[[:space:]]*//' \
+			| "${TR:-tr}" '\n' ' ' \
+			|| true
+	)"
+
+	if [ -n "${REQUIRED_PACKAGES}" ]
+	then
+		NALA_WRAPPER="${NALA_WRAPPER:-${HOME}/installation/nala_wrapper.sh}"
+		[ -x "${NALA_WRAPPER}" ] || die "Missing or non-executable nala_wrapper.sh: ${NALA_WRAPPER}"
+		log "Installing driver prerequisites: ${REQUIRED_PACKAGES}"
+		# Word splitting is intentional here for space-separated package list
+		# shellcheck disable=SC2086
+		"${NALA_WRAPPER}" install -y ${REQUIRED_PACKAGES} || die "Failed to install driver prerequisites"
+	fi
+
+	. "${DRIVER_FILE}"
 }
 
 check_dependencies() {

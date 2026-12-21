@@ -76,7 +76,6 @@ if [ "$("${check_config_value_script}" DATABASEINSTALLATIONTYPE:DBaaS || true)" 
 then
         driver="nala"
         [ -n "$("${AWK:-/usr/bin/awk}" -F':' '/^MYSQL:tarball/' "${software_file}" 2>/dev/null | "${TR:-/usr/bin/tr}" -d ' ')" ] && driver="tarball"
-        [ -n "$("${AWK:-/usr/bin/awk}" -F':' '/^MYSQL:source/' "${software_file}" 2>/dev/null | "${TR:-/usr/bin/tr}" -d ' ')" ] && driver="source"
 
         "${purge_mysql_db_server_script}" --remove-data
         "${install_mysql_server_script}" --driver "${driver}" --version 9.7.4 --port "${DB_PORT:-3306}" --bind-address 0.0.0.0
@@ -88,9 +87,6 @@ fi
 if [ "$("${check_config_value_script}" DATABASEINSTALLATIONTYPE:DBaaS || true)" = "0" ] && [ "$("${check_config_value_script}" DATABASEINSTALLATIONTYPE:Postgres || true)" = "1" ]
 then
         driver="nala"
-        [ -n "$("${AWK:-/usr/bin/awk}" -F':' '/^Postgres:tarball/' "${software_file}" 2>/dev/null | "${TR:-/usr/bin/tr}" -d ' ')" ] && driver="tarball"
-        [ -n "$("${AWK:-/usr/bin/awk}" -F':' '/^Postgres:source/' "${software_file}" 2>/dev/null | "${TR:-/usr/bin/tr}" -d ' ')" ] && driver="source"
-
         #thereis no tarball for postgres
         "${purge_postgres_db_server_script}" --remove-data
         "${install_postgres_script}" --driver "${driver}" --version 17 --port "${DB_PORT:-5432}" --bind-address 0.0.0.0

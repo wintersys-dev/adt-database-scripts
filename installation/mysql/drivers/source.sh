@@ -201,6 +201,7 @@ driver_install_software() {
 	ALL_CMAKE_ARGS="${CMAKE_ARGS} ${MYSQL_CMAKE_OPTS:-}"
 
 	log "Configuring and compiling Oracle MySQL ${MYSQL_VERSION} using ${MYSQL_MANIFEST_FILE} (jobs: ${BUILD_JOBS})"
+	
 	if ! (
 		cd "${BUILD_DIR}" || exit 1
 		# Word splitting is intentional here for CMake flag list
@@ -208,8 +209,8 @@ driver_install_software() {
 		"${CMAKE}" "${SRC_DIR}" ${ALL_CMAKE_ARGS} >"${BUILD_LOG}" 2>&1 || exit 1
 
 		"${PRINTF:-printf}" "CMake configuration complete; compiling...\n"
-		"${MAKE}" -j"${BUILD_JOBS}" 2>&1 \
-			| "${AWK:-awk}" -v logf="${BUILD_LOG}" '
+		stdbuf -oL -eL "${MAKE}" -j"${BUILD_JOBS}" 2>&1 \
+			| stdbuf -oL "${AWK:-awk}" -v logf="${BUILD_LOG}" '
 				{
 					print $0 >> logf
 					fflush(logf)
@@ -238,6 +239,7 @@ driver_install_software() {
 		"${GREP:-grep}" -n -C 8 "CMake Error" "${BUILD_LOG}" >&2 || "${TAIL:-tail}" -n 40 "${BUILD_LOG}" >&2 || true
 		die "Oracle MySQL source compilation failed"
 	fi
+
 
 
 

@@ -66,7 +66,7 @@ then
         [ -n "$("${AWK:-/usr/bin/awk}" -F':' '/^MARIADB:source/' "${software_file}" 2>/dev/null | "${TR:-/usr/bin/tr}" -d ' ')" ] && driver="source"
 
         "${purge_maria_db_server_script}" --remove-data
-        "${install_maria_db_server_script}" --driver "${driver}" --version 11.8.10 --port "${DB_PORT:-3306}" --bind-address 0.0.0.0
+        "${install_maria_db_server_script}" --driver "${driver}" --version 12.3.4 --port "${DB_PORT:-3306}" --bind-address 0.0.0.0
         #--bypass-cache #beware of billing if you switch on cache
         #./InstallMariaDB.sh --driver nala    --version 11.8.10 --port 2035 --bind-address 0.0.0.0
         #./InstallMariaDB.sh --driver tarball --version 11.8.10 --client-only

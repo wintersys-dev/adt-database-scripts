@@ -168,14 +168,7 @@ driver_install_software() {
 driver_configure_backend() {
 	[ "${CLIENT_ONLY:-0}" -eq 0 ] || return 0
 
-	"${CAT:-cat}" >> "${CONFIG_FILE}" <<EOF
-user = mysql
-basedir = ${CURRENT}
-datadir = ${DATADIR}
-socket = /run/mysqld/mysqld.sock
-pid-file = /run/mysqld/mysqld.pid
-log-error = ${LOGDIR}/error.log
-EOF
+	"${PRINTF:-printf}" 'basedir = %s\n' "${CURRENT}" >> "${CONFIG_FILE}"
 	"${CURRENT}/scripts/mariadb-install-db" --no-defaults --user=mysql --basedir="${CURRENT}" --datadir="${DATADIR}" \
 		--auth-root-authentication-method=socket --skip-test-db
 }

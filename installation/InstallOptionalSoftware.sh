@@ -42,12 +42,12 @@ fi
 
 #if [ "$(${GREP} "^FAIL2BAN:*" ${BUILD_HOME}/configuration/software.dat | ${GREP} active)" != "" ]
 #then
-  ${BUILD_HOME}/installation/InstallFail2Ban.sh
+  ${HOME}/installation/InstallFail2Ban.sh
 #fi
 
 #if [ "$(${GREP} "^FIREWALL:*" ${BUILD_HOME}/configuration/software.dat | ${AWK} -F':' '{print $2}')" = "iptables" ]
 #then
-  ${BUILD_HOME}/installation/InstallIPTables.sh
+  ${HOME}/installation/InstallIPTables.sh
 #fi
 
 ${HOME}/installation/InstallDatabase.sh

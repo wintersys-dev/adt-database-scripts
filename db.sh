@@ -99,6 +99,8 @@ set mouse=r
 set nobackup
 set formatoptions-=or
 
+autocmd FileType yaml setlocal ts=2 sts=2 sw=2 expandtab
+
 nnoremap <leader>p :set paste<CR>i
 augroup PasteAutoOff
     autocmd!

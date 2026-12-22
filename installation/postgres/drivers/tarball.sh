@@ -141,7 +141,20 @@ driver_acquire_software() {
 
 	log "Downloading ${TARBALL_NAME} and SHA-256 manifest"
 	"${WGET:-wget}" -q -O "${SHA_FILE}" "${SHA_URL}" </dev/null || die "Failed to download ${TARBALL_NAME}.sha256"
-	EXPECTED_SHA="$("${AWK:-awk}" '{print $1; exit}' "${SHA_FILE}")"
+
+		EXPECTED_SHA="$(
+		"${AWK:-awk}" '
+			{
+				for (i = 1; i <= NF; i++) {
+					if ($i ~ /^[0-9a-fA-F]{64}$/) {
+						print $i
+						exit
+					}
+				}
+			}
+		' "${SHA_FILE}"
+	)"
+
 	[ -n "${EXPECTED_SHA}" ] || die "Checksum not found in ${TARBALL_NAME}.sha256"
 
 	"${WGET:-wget}" -q -O "${TARBALL_FILE}" "${DOWNLOAD_URL}" </dev/null || die "Failed to download Percona tarball"

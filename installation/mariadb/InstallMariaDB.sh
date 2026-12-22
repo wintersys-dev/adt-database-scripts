@@ -303,12 +303,12 @@ install_software() {
 #}
 
 configure_software() {
-        log "Writing shared MariaDB configuration"
-        "${MKDIR:-mkdir}" -p "${CONFIGDIR}/conf.d" "${CONFIGDIR}/mariadb.conf.d"
+	log "Writing shared MariaDB configuration"
+	"${MKDIR:-mkdir}" -p "${CONFIGDIR}/conf.d" "${CONFIGDIR}/mariadb.conf.d"
 
-        if [ "${DRIVER}" != "nala" ]
-        then
-                "${CAT:-cat}" > "${CONFIGDIR}/my.cnf" <<EOF
+	if [ "${DRIVER}" != "nala" ]
+	then
+		"${CAT:-cat}" > "${CONFIGDIR}/my.cnf" <<EOF
 [client]
 port = ${MARIADB_PORT}
 socket = /run/mysqld/mysqld.sock
@@ -317,61 +317,79 @@ default-character-set = utf8mb4
 !includedir ${CONFIGDIR}/conf.d/
 !includedir ${CONFIGDIR}/mariadb.conf.d/
 EOF
-"${LN:-ln}" -sfn "${CONFIGDIR}/my.cnf" /etc/my.cnf
-        fi
+		"${LN:-ln}" -sfn "${CONFIGDIR}/my.cnf" /etc/my.cnf
+	fi
 
-        [ "${CLIENT_ONLY}" -eq 0 ] || return 0
+	[ "${CLIENT_ONLY}" -eq 0 ] || return 0
 
-        "${MKDIR:-mkdir}" -p "${DATADIR}" "${LOGDIR}"
-        "${CAT:-cat}" > "${CONFIG_FILE}" <<EOF
+	"${MKDIR:-mkdir}" -p "${DATADIR}" "${LOGDIR}"
+	"${CHOWN:-chown}" -R mysql:mysql "${DATADIR}" "${LOGDIR}"
+	"${CHMOD:-chmod}" 750 "${DATADIR}" "${LOGDIR}"
+
+	MEM_MB="$("${AWK:-awk}" '/^MemTotal:/ {printf "%d", $2 / 1024; exit}' /proc/meminfo 2>/dev/null || "${PRINTF:-printf}" '1024')"
+	if [ "${MEM_MB}" -le 1536 ]
+	then
+		INNODB_POOL="128M"
+		MAX_CONNS="30"
+	else
+		POOL_MB=$(( MEM_MB / 4 ))
+		INNODB_POOL="${POOL_MB}M"
+		MAX_CONNS=$(( MEM_MB / 32 ))
+		[ "${MAX_CONNS}" -le 150 ] || MAX_CONNS=150
+	fi
+
+	BASEDIR_LINE=""
+	if [ "${DRIVER}" != "nala" ]
+	then
+		BASEDIR_LINE="basedir = /opt/mariadb/current"
+	fi
+
+	"${CAT:-cat}" > "${CONFIG_FILE}" <<EOF
 [mysqld]
 port = ${MARIADB_PORT}
 bind-address = ${BIND_ADDRESS}
+socket = /run/mysqld/mysqld.sock
+${BASEDIR_LINE}
+datadir = ${DATADIR}
+pid-file = /run/mysqld/mysqld.pid
+log-error = ${LOGDIR}/error.log
+
+# --- Character Set & Security ---
 character-set-server = utf8mb4
 collation-server = utf8mb4_unicode_ci
-socket = /run/mysqld/mysqld.sock
+local-infile = 0
+skip-name-resolve = 1
 
-# --- Paths ---
-basedir         = /opt/mysql/current
-datadir         = /var/lib/mysql
-pid-file        = /run/mysqld/mysqld.pid
-log-error       = /var/log/mysql/error.log
-
-# --- Character Set ---
-character-set-server  = utf8mb4
-collation-server      = utf8mb4_unicode_ci
-
-# --- Core InnoDB Memory (Tuned for 1GB RAM) ---
-innodb_buffer_pool_size = 128M
-innodb_log_buffer_size  = 8M
-innodb_flush_method     = O_DIRECT
+# --- Core InnoDB Memory (Auto-scaled to ${MEM_MB}MB RAM) ---
+innodb_buffer_pool_size = ${INNODB_POOL}
+innodb_log_buffer_size = 8M
+innodb_flush_method = O_DIRECT
 
 # --- Connection & Cache Limits ---
-max_connections         = 30
-thread_cache_size       = 4
-table_open_cache        = 200
-table_definition_cache  = 200
+max_connections = ${MAX_CONNS}
+thread_cache_size = 4
+table_open_cache = 200
+table_definition_cache = 200
 
 # --- Per-Thread Buffers (Prevents RAM spikes) ---
-sort_buffer_size        = 256K
-read_buffer_size        = 256K
-read_rnd_buffer_size    = 256K
-join_buffer_size        = 256K
-tmp_table_size          = 16M
-max_heap_table_size     = 16M
+sort_buffer_size = 256K
+read_buffer_size = 256K
+read_rnd_buffer_size = 256K
+join_buffer_size = 256K
+tmp_table_size = 16M
+max_heap_table_size = 16M
 
 # --- Disable Heavy Diagnostics (Saves ~100MB+ RAM) ---
-performance_schema      = OFF
+performance_schema = OFF
 
 # --- Disk & Binary Log Safety (Prevents disk fill-up) ---
-skip-name-resolve
 binlog_expire_logs_seconds = 259200
-max_binlog_size            = 50M
-
+max_binlog_size = 50M
 EOF
 
-driver_configure_backend
+	driver_configure_backend
 }
+
 
 
 

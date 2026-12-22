@@ -58,6 +58,8 @@ PG_PORT="5432"
 BIND_ADDRESS="127.0.0.1"
 CLIENT_ONLY=0
 SERVICE_NAME="postgresql"
+PG_CONF="" 
+PG_HBA=""
 
 DRIVER_DIR="${DRIVER_DIR:-${HOME}/installation/postgres/drivers}"
 TMP="/var/tmp/postgres-install-$$"

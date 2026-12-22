@@ -29,13 +29,6 @@ then
 	then
 		. "${HOME}/utilities/config/Environment.sh"
 	fi
-elif [ -r /home/buildhome.dat ]
-then
-	HOME="$("${CAT:-cat}" /home/buildhome.dat)"
-	if [ -r "${HOME}/utilities/config/Environment.sh" ]
-	then
-		. "${HOME}/utilities/config/Environment.sh"
-	fi
 else
 	HOME="/root"
 fi

@@ -129,107 +129,119 @@ driver_acquire_software() {
         "${WGET:-wget}" -q -O "${WORK_DIR}/${ARCHIVE}" "${URL}/${ARCHIVE}" || die "Download failed: ${ARCHIVE}"
         "${PRINTF:-printf}" '%s  %s\n' "${EXPECTED_SHA}" "${WORK_DIR}/${ARCHIVE}" | "${SHA256SUM:-sha256sum}" -c - || die "SHA-256 verification failed"
 }
+
 driver_install_software() {
-        WORK_DIR="${TMP:-/tmp}"
-        SRC_DIR="${WORK_DIR}/${RELEASE_NAME}"
-        BUILD_DIR="${WORK_DIR}/${RELEASE_NAME}-build"
-        BUILD_LOG="${WORK_DIR}/cmake-build.log"
+	WORK_DIR="${TMP:-/tmp}"
+	SRC_DIR="${WORK_DIR}/${RELEASE_NAME}"
+	BUILD_DIR="${WORK_DIR}/${RELEASE_NAME}-build"
+	BUILD_LOG="${WORK_DIR}/cmake-build.log"
 
-        DECOMPRESS_BIN="${GZIP:-gzip}"
-        if command -v "${PIGZ}" >/dev/null 2>&1
-        then
-                DECOMPRESS_BIN="${PIGZ}"
-        fi
+	DECOMPRESS_BIN="${GZIP:-gzip}"
+	if command -v "${PIGZ}" >/dev/null 2>&1
+	then
+		DECOMPRESS_BIN="${PIGZ}"
+	fi
 
-        log "Extracting ${ARCHIVE}"
-        TAR_OPTIONS="" "${DECOMPRESS_BIN}" -dc "${WORK_DIR}/${ARCHIVE}" | TAR_OPTIONS="" /usr/bin/tar -xf - -C "${WORK_DIR}" || die "Failed to extract ${ARCHIVE}"
+	log "Extracting ${ARCHIVE}"
+	TAR_OPTIONS="" "${DECOMPRESS_BIN}" -dc "${WORK_DIR}/${ARCHIVE}" | TAR_OPTIONS="" /usr/bin/tar -xf - -C "${WORK_DIR}" || die "Failed to extract ${ARCHIVE}"
 
-        [ -d "${SRC_DIR}" ] || die "Extracted source directory not found: ${SRC_DIR}"
+	[ -d "${SRC_DIR}" ] || die "Extracted source directory not found: ${SRC_DIR}"
 
-        if [ -f "${SRC_DIR}/scripts/sys_schema/CMakeLists.txt" ]
-        then
-                "${SED:-sed}" -i \
-                        -e '/views\/i_s\/innodb_lock_waits\.sql/d' \
-                        -e '/views\/i_s\/x_innodb_lock_waits\.sql/d' \
-                        -e '/views\/p_s\/schema_table_lock_waits\.sql/d' \
-                        -e '/views\/p_s\/x_schema_table_lock_waits\.sql/d' \
-                        "${SRC_DIR}/scripts/sys_schema/CMakeLists.txt"
-        fi
+	# Workaround for upstream MariaDB 11.8.x source tarball packaging omission
+	if [ -f "${SRC_DIR}/scripts/sys_schema/CMakeLists.txt" ]
+	then
+		"${SED:-sed}" -i \
+			-e '/views\/i_s\/innodb_lock_waits\.sql/d' \
+			-e '/views\/i_s\/x_innodb_lock_waits\.sql/d' \
+			-e '/views\/p_s\/schema_table_lock_waits\.sql/d' \
+			-e '/views\/p_s\/x_schema_table_lock_waits\.sql/d' \
+			"${SRC_DIR}/scripts/sys_schema/CMakeLists.txt"
+	fi
 
-        "${MKDIR:-mkdir}" -p "${RELEASES}" "${BUILD_DIR}"
+	"${MKDIR:-mkdir}" -p "${RELEASES}" "${BUILD_DIR}"
 
-        MANIFEST_OPTS="$(
-                "${TR:-tr}" -d '\r' < "${MARIADB_MANIFEST_FILE}" \
-                        | "${SED:-sed}" -e 's/#.*$//' -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' \
-                        | "${GREP:-grep}" -v '^$' \
-                        | "${TR:-tr}" '\n' ' '
-        )"
+	MANIFEST_OPTS="$(
+		"${TR:-tr}" -d '\r' < "${MARIADB_MANIFEST_FILE}" \
+			| "${SED:-sed}" -e 's/#.*$//' -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' \
+			| "${GREP:-grep}" -v '^$' \
+			| "${TR:-tr}" '\n' ' '
+	)"
 
-        PATH_ARGS="-Wno-dev -DCMAKE_INSTALL_PREFIX=${RELEASE_DIR} -DMYSQL_DATADIR=${DATADIR} -DMYSQL_UNIX_ADDR=/run/mysqld/mysqld.sock -DSYSCONFDIR=/etc/mysql"
-        CMAKE_ARGS="${PATH_ARGS} ${MANIFEST_OPTS}"
+	PATH_ARGS="-Wno-dev -DCMAKE_INSTALL_PREFIX=${RELEASE_DIR} -DMYSQL_DATADIR=${DATADIR} -DMYSQL_UNIX_ADDR=/run/mysqld/mysqld.sock -DSYSCONFDIR=/etc/mysql"
+	CMAKE_ARGS="${PATH_ARGS} ${MANIFEST_OPTS}"
 
-        if [ "${CLIENT_ONLY:-0}" -eq 1 ]
-        then
-                CMAKE_ARGS="${CMAKE_ARGS} -DWITHOUT_SERVER=ON"
-        fi
-        ALL_CMAKE_ARGS="${CMAKE_ARGS} ${MARIADB_CMAKE_OPTS:-}"
+	if [ "${CLIENT_ONLY:-0}" -eq 1 ]
+	then
+		CMAKE_ARGS="${CMAKE_ARGS} -DWITHOUT_SERVER=ON"
+	fi
+	ALL_CMAKE_ARGS="${CMAKE_ARGS} ${MARIADB_CMAKE_OPTS:-}"
 
-        log "Configuring and compiling MariaDB ${MARIADB_VERSION} using ${MARIADB_MANIFEST_FILE} (jobs: ${BUILD_JOBS})"
-        if ! (
-                cd "${BUILD_DIR}" || exit 1
-                # Word splitting is intentional here for CMake flag list
-                # shellcheck disable=SC2086
-                "${CMAKE}" "${SRC_DIR}" ${ALL_CMAKE_ARGS} >"${BUILD_LOG}" 2>&1 || exit 1
+	log "Configuring and compiling MariaDB ${MARIADB_VERSION} using ${MARIADB_MANIFEST_FILE} (jobs: ${BUILD_JOBS})"
+	if ! (
+		cd "${BUILD_DIR}" || exit 1
+		# Word splitting is intentional here for CMake flag list
+		# shellcheck disable=SC2086
+		"${CMAKE}" "${SRC_DIR}" ${ALL_CMAKE_ARGS} >"${BUILD_LOG}" 2>&1 || exit 1
 
-                "${PRINTF:-printf}" "CMake configuration complete; compiling...\n"
-                "${MAKE}" -j"${BUILD_JOBS}" 2>&1 \
-                        | "${TEE:-tee}" -a "${BUILD_LOG}" \
-                        | "${AWK:-awk}" '
-                                /^\[[ 0-9]+%\]/ {
-                                        pct = $0
-                                        sub(/^\[[ ]*/, "", pct)
-                                        sub(/%\].*$/, "", pct)
-                                        pct += 0
-                                        if (pct >= last + 5 || pct == 100) {
-                                                print $0
-                                                fflush()
-                                                last = pct
-                                        }
-                                }
-                        '
+		AWK_FLAGS=""
+		if "${AWK:-awk}" -W version 2>&1 | "${GREP:-grep}" -qi "mawk"
+		then
+			AWK_FLAGS="-W interactive"
+		fi
 
-                "${GREP:-grep}" -q '^\[100%\]' "${BUILD_LOG}" || exit 1
+		"${PRINTF:-printf}" "CMake configuration complete; compiling...\n"
+		# Word splitting on AWK_FLAGS is intentional
+		# shellcheck disable=SC2086
+		"${MAKE}" -j"${BUILD_JOBS}" 2>&1 \
+			| "${TEE:-tee}" -a "${BUILD_LOG}" \
+			| "${AWK:-awk}" ${AWK_FLAGS} '
+				/^\[[ 0-9]+%\]/ {
+					pct = $0
+					sub(/^\[[ ]*/, "", pct)
+					sub(/%\].*$/, "", pct)
+					pct += 0
+					if (pct >= last + 5 || pct == 100) {
+						print $0
+						fflush()
+						last = pct
+					}
+				}
+			'
 
-                "${PRINTF:-printf}" "Installing compiled binaries...\n"
-                "${MAKE}" install >>"${BUILD_LOG}" 2>&1 || exit 1
-        )
-        then
-                "${GREP:-grep}" -n -C 8 "CMake Error" "${BUILD_LOG}" >&2 || "${TAIL:-tail}" -n 40 "${BUILD_LOG}" >&2 || true
-                die "MariaDB source compilation failed"
-        fi
+		# Verify make reached 100% even inside the POSIX pipeline
+		"${GREP:-grep}" -q '^\[100%\]' "${BUILD_LOG}" || exit 1
 
-        "${CHOWN:-chown}" -R root:root "${RELEASE_DIR}"
-        "${CHMOD:-chmod}" -R 755 "${BASE}" "${RELEASES}" "${RELEASE_DIR}"
-        "${LN:-ln}" -sfn "${RELEASE_DIR}" "${CURRENT}"
+		"${PRINTF:-printf}" "Installing compiled binaries...\n"
+		"${MAKE}" install >>"${BUILD_LOG}" 2>&1 || exit 1
+	)
+	then
+		"${GREP:-grep}" -n -C 8 "CMake Error" "${BUILD_LOG}" >&2 || "${TAIL:-tail}" -n 40 "${BUILD_LOG}" >&2 || true
+		die "MariaDB source compilation failed"
+	fi
 
-        if [ -d "${CURRENT}/lib" ]
-        then
-                "${PRINTF:-printf}" '%s\n' "${CURRENT}/lib" > /etc/ld.so.conf.d/mariadb.conf
-                "${LDCONFIG}"
-        fi
+	"${CHOWN:-chown}" -R root:root "${RELEASE_DIR}"
+	"${CHMOD:-chmod}" -R 755 "${BASE}" "${RELEASES}" "${RELEASE_DIR}"
+	"${LN:-ln}" -sfn "${RELEASE_DIR}" "${CURRENT}"
 
-        "${LN:-ln}" -sf "${CURRENT}/bin/mariadb" /usr/bin/mariadb
-        "${LN:-ln}" -sf /usr/bin/mariadb /usr/bin/mysql
-        "${LN:-ln}" -sf "${CURRENT}/bin/mariadb-admin" /usr/bin/mariadb-admin
-        "${LN:-ln}" -sf "${CURRENT}/bin/mariadb-dump" /usr/bin/mariadb-dump
-        "${LN:-ln}" -sf "${CURRENT}/bin/mariadb-check" /usr/bin/mariadb-check
+	if [ -d "${CURRENT}/lib" ]
+	then
+		"${PRINTF:-printf}" '%s\n' "${CURRENT}/lib" > /etc/ld.so.conf.d/mariadb.conf
+		"${LDCONFIG}"
+	fi
 
-        if [ "${CLIENT_ONLY:-0}" -eq 0 ]
-        then
-                "${LN:-ln}" -sf "${CURRENT}/bin/mariadbd" /usr/sbin/mariadbd
-                "${LN:-ln}" -sf "${CURRENT}/bin/mariadbd" /usr/sbin/mysqld
-        fi
+	"${LN:-ln}" -sf "${CURRENT}/bin/mariadb" /usr/bin/mariadb
+	"${LN:-ln}" -sf /usr/bin/mariadb /usr/bin/mysql
+	"${LN:-ln}" -sf "${CURRENT}/bin/mariadb-admin" /usr/bin/mariadb-admin
+	"${LN:-ln}" -sf "${CURRENT}/bin/mariadb-dump" /usr/bin/mariadb-dump
+	"${LN:-ln}" -sf "${CURRENT}/bin/mariadb-check" /usr/bin/mariadb-check
+
+	if [ "${CLIENT_ONLY:-0}" -eq 0 ]
+	then
+		"${LN:-ln}" -sf "${CURRENT}/bin/mariadbd" /usr/sbin/mariadbd
+		"${LN:-ln}" -sf "${CURRENT}/bin/mariadbd" /usr/sbin/mysqld
+	fi
 }
+
 
 driver_configure_backend() {
         [ "${CLIENT_ONLY:-0}" -eq 0 ] || return 0

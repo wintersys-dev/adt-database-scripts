@@ -331,11 +331,11 @@ character-set-server = utf8mb4
 collation-server = utf8mb4_unicode_ci
 socket = /run/mysqld/mysqld.sock
 
-# --- Paths (Verify these match your install!) ---
-basedir         = /usr/local/mysql
-datadir         = /usr/local/mysql/data
-pid-file        = /usr/local/mysql/data/mysqld.pid
-log-error       = /var/log/mysqld.log
+# --- Paths ---
+basedir         = /opt/mysql/current
+datadir         = /var/lib/mysql
+pid-file        = /run/mysqld/mysqld.pid
+log-error       = /var/log/mysql/error.log
 
 # --- Character Set ---
 character-set-server  = utf8mb4

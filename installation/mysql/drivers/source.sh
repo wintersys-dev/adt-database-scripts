@@ -201,20 +201,24 @@ driver_install_software() {
 	ALL_CMAKE_ARGS="${CMAKE_ARGS} ${MYSQL_CMAKE_OPTS:-}"
 
 	log "Configuring and compiling Oracle MySQL ${MYSQL_VERSION} using ${MYSQL_MANIFEST_FILE} (jobs: ${BUILD_JOBS})"
-	
 	if ! (
 		cd "${BUILD_DIR}" || exit 1
 		# Word splitting is intentional here for CMake flag list
 		# shellcheck disable=SC2086
 		"${CMAKE}" "${SRC_DIR}" ${ALL_CMAKE_ARGS} >"${BUILD_LOG}" 2>&1 || exit 1
 
+		AWK_FLAGS=""
+		if "${AWK:-awk}" -W version 2>&1 | "${GREP:-grep}" -qi "mawk"
+		then
+			AWK_FLAGS="-W interactive"
+		fi
+
 		"${PRINTF:-printf}" "CMake configuration complete; compiling...\n"
-		stdbuf -oL -eL "${MAKE}" -j"${BUILD_JOBS}" 2>&1 \
-			| stdbuf -oL "${AWK:-awk}" -v logf="${BUILD_LOG}" '
-				{
-					print $0 >> logf
-					fflush(logf)
-				}
+		# Word splitting on AWK_FLAGS is intentional
+		# shellcheck disable=SC2086
+		"${MAKE}" -j"${BUILD_JOBS}" 2>&1 \
+			| "${TEE:-tee}" -a "${BUILD_LOG}" \
+			| "${AWK:-awk}" ${AWK_FLAGS} '
 				/^\[[ 0-9]+%\]/ {
 					pct = $0
 					sub(/^\[[ ]*/, "", pct)
@@ -223,7 +227,6 @@ driver_install_software() {
 					if (pct >= last + 5 || pct == 100) {
 						print $0
 						fflush()
-						system("")
 						last = pct
 					}
 				}
@@ -239,9 +242,6 @@ driver_install_software() {
 		"${GREP:-grep}" -n -C 8 "CMake Error" "${BUILD_LOG}" >&2 || "${TAIL:-tail}" -n 40 "${BUILD_LOG}" >&2 || true
 		die "Oracle MySQL source compilation failed"
 	fi
-
-
-
 
 	"${CHOWN:-chown}" -R root:root "${RELEASE_DIR}"
 	"${CHMOD:-chmod}" -R 755 "${BASE}" "${RELEASES}" "${RELEASE_DIR}"
@@ -263,6 +263,7 @@ driver_install_software() {
 		"${LN:-ln}" -sf "${CURRENT}/bin/mysqld" /usr/sbin/mysqld
 	fi
 }
+
 
 
 driver_configure_backend() {

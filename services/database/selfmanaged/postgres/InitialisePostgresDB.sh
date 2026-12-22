@@ -21,7 +21,6 @@
 # You should have received a copy of the GNU General Public License
 # along with The Agile Deployment Toolkit.  If not, see <http://gnu.org>.
 ####################################################################################
-set -x
 set -e
 
 if [ -r /home/homedir.dat ]
@@ -151,83 +150,101 @@ then
                 "${PRINTF}" '%s' "${1}" | "${SED}" -e 's/[\\&|]/\\&/g'
         }
 
-        escaped_db_n="$(escape_sed_rep "${DB_N}")"
-        escaped_db_u="$(escape_sed_rep "${DB_U}")"
-        escaped_db_p="$(escape_sed_rep "${DB_P}")"
-        escaped_ip_mask="$(escape_sed_rep "${IP_MASK}")"
+escaped_db_n="$(escape_sed_rep "${DB_N}")"
+escaped_db_u="$(escape_sed_rep "${DB_U}")"
+escaped_db_p="$(escape_sed_rep "${DB_P}")"
+escaped_ip_mask="$(escape_sed_rep "${IP_MASK}")"
 
-        (
-                umask 077
-                "${CP}" "${psql_tmpl}" "${init_psql}"
-        )
+(
+        umask 077
+        "${CP}" "${psql_tmpl}" "${init_psql}"
+)
 
-        "${SED}" -i "s|XXXXDB_NXXXX|${escaped_db_n}|g" "${init_psql}"
-        "${SED}" -i "s|XXXXDB_UXXXX|${escaped_db_u}|g" "${init_psql}"
-        "${SED}" -i "s|XXXXDB_PXXXX|${escaped_db_p}|g" "${init_psql}"
-        "${SED}" -i "s|XXXXIP_MASKXXXX|${escaped_ip_mask}|g" "${init_psql}"
+"${SED}" -i "s|XXXXDB_NXXXX|${escaped_db_n}|g" "${init_psql}"
+"${SED}" -i "s|XXXXDB_UXXXX|${escaped_db_u}|g" "${init_psql}"
+"${SED}" -i "s|XXXXDB_PXXXX|${escaped_db_p}|g" "${init_psql}"
+"${SED}" -i "s|XXXXIP_MASKXXXX|${escaped_ip_mask}|g" "${init_psql}"
 
-        pg_data_dir="${postgres_config%/*}"
-        if ! "${GREP:-grep}" -q "^[[:space:]]*ssl_cert_file" "${postgres_sql_config}" && [ ! -f "${pg_data_dir}/server.crt" ]
-        then
-                openssl req -new -x509 -days 3650 -nodes -text -out "${pg_data_dir}/server.crt" -keyout "${pg_data_dir}/server.key" -subj "/CN=postgres" >/dev/null 2>&1
-                chown postgres:postgres "${pg_data_dir}/server.crt" "${pg_data_dir}/server.key"
-                chmod 600 "${pg_data_dir}/server.key"
-        fi
+pg_data_dir="${postgres_config%/*}"
+if ! "${GREP:-grep}" -q "^[[:space:]]*ssl_cert_file" "${postgres_sql_config}" && [ ! -f "${pg_data_dir}/server.crt" ]
+then
+        openssl req -new -x509 -days 3650 -nodes -text -out "${pg_data_dir}/server.crt" -keyout "${pg_data_dir}/server.key" -subj "/CN=postgres" >/dev/null 2>&1
+        chown postgres:postgres "${pg_data_dir}/server.crt" "${pg_data_dir}/server.key"
+        chmod 600 "${pg_data_dir}/server.key"
+fi
 
-        "${SED}" -i "/listen_addresses/c\        listen_addresses = '*'" "${postgres_sql_config}"
-        "${SED}" -i "/^port/c\        port = ${DB_PORT}" "${postgres_sql_config}"
-        "${SED}" -i "/^#port/c\        port = ${DB_PORT}" "${postgres_sql_config}"
-        "${SED}" -i "/^ssl /c\        ssl = on" "${postgres_sql_config}"
-        "${SED}" -i "/^#ssl /c\        ssl = on" "${postgres_sql_config}"
+"${SED}" -i "/listen_addresses/c\        listen_addresses = '*'" "${postgres_sql_config}"
+"${SED}" -i "/^port/c\        port = ${DB_PORT}" "${postgres_sql_config}"
+"${SED}" -i "/^#port/c\        port = ${DB_PORT}" "${postgres_sql_config}"
+"${SED}" -i "/^ssl /c\        ssl = on" "${postgres_sql_config}"
+"${SED}" -i "/^#ssl /c\        ssl = on" "${postgres_sql_config}"
 
-        "${SED}" -i '1i host    all       postgres        127.0.0.1/32            trust #BOOTSTRAP' "${postgres_config}"
+"${SED}" -i '1i host    all       postgres        127.0.0.1/32            trust #BOOTSTRAP' "${postgres_config}"
 
-        "${service_runner}" postgresql restart
+"${service_runner}" postgresql restart
 
+TRIES=0
+while [ "${TRIES}" -lt 10 ]
+do
+        /usr/bin/pg_isready -h 127.0.0.1 -p "${DB_PORT}" >/dev/null 2>&1 && break
+        TRIES=$(( TRIES + 1 ))
+        sleep 1
+done
+
+
+set +e
+"${SUDO}" -u postgres "${PSQL}" -h 127.0.0.1 -p "${DB_PORT}" template1 < "${init_psql}"
+psql_exit="$?"
+set -e
+
+if [ "${psql_exit}" -ne 0 ]
+then
+        "${ECHO}" "Error: Failed to execute PostgreSQL initialization script (exit code ${psql_exit})." >&2
+        exit 1
+else
         set +e
-        "${SUDO}" -u postgres "${PSQL}" -h 127.0.0.1 -p "${DB_PORT}" template1 < "${init_psql}"
+        /usr/bin/sudo -u postgres "${PSQL}" -h 127.0.0.1 -p "${DB_PORT}" template1 -c "ALTER USER postgres NOLOGIN;"
         psql_exit="$?"
         set -e
 
         if [ "${psql_exit}" -ne 0 ]
         then
-                "${ECHO}" "Error: Failed to execute PostgreSQL initialization script (exit code ${psql_exit})." >&2
+                "${SED}" -i "/#BOOTSTRAP/d" "${postgres_config}"
+                "${ECHO}" "Error: Failed to set postgres user to NOLOGIN (exit code ${psql_exit})." >&2
                 exit 1
         else
-                set +e
-                /usr/bin/sudo -u postgres "${PSQL}" -h 127.0.0.1 -p "${DB_PORT}" template1 -c "ALTER USER postgres NOLOGIN;"
-                psql_exit="$?"
-                set -e
-
-                if [ "${psql_exit}" -ne 0 ]
-                then
-                        "${SED}" -i "/#BOOTSTRAP/d" "${postgres_config}"
-                        "${ECHO}" "Error: Failed to set postgres user to NOLOGIN (exit code ${psql_exit})." >&2
-                        exit 1
-                else
-                        "${SED}" -i "/#BOOTSTRAP/d" "${postgres_config}"
-                fi
+                "${SED}" -i "/#BOOTSTRAP/d" "${postgres_config}"
         fi
+fi
 
-        if [ "${DB_N_original}" = "${DB_N}" ]
-        then
-                "${SED}" -i '/128/d' "${postgres_config}"
-                "${SED}" -i '/template1/d' "${postgres_config}"
-                "${SED}" -i "/${escaped_db_n}/d" "${postgres_config}"
-                {
-                        "${ECHO}" "hostssl       template1            ${DB_U}          127.0.0.1/32          scram-sha-256"
-                        "${ECHO}" "hostssl       template1            ${DB_U}          ${IP_MASK}/16         scram-sha-256"
-                        "${ECHO}" "hostssl       ${DB_N}              ${DB_U}          127.0.0.1/32          scram-sha-256"
-                        "${ECHO}" "hostssl       ${DB_N}              ${DB_U}          ${IP_MASK}/16         scram-sha-256"
-                        "${ECHO}" "host          ${DB_N}              ${DB_U}_notls    ${IP_MASK}/16         scram-sha-256"
-                        "${ECHO}" "hostssl       adt_ops              ${DB_U}          127.0.0.1/32          scram-sha-256"
-                        "${ECHO}" "hostssl       adt_ops              ${DB_U}          ${IP_MASK}/16         scram-sha-256"
-                } >> "${postgres_config}"
-        else
-                "${SED}" -i "s|${DB_N_original}|${escaped_db_n}|g" "${postgres_config}"
-        fi
+if [ "${DB_N_original}" = "${DB_N}" ]
+then
+        "${SED}" -i '/128/d' "${postgres_config}"
+        "${SED}" -i '/template1/d' "${postgres_config}"
+        "${SED}" -i "/${escaped_db_n}/d" "${postgres_config}"
+        {
+                "${ECHO}" "hostssl       template1            ${DB_U}          127.0.0.1/32          scram-sha-256"
+                "${ECHO}" "hostssl       template1            ${DB_U}          ${IP_MASK}/16         scram-sha-256"
+                "${ECHO}" "hostssl       ${DB_N}              ${DB_U}          127.0.0.1/32          scram-sha-256"
+                "${ECHO}" "hostssl       ${DB_N}              ${DB_U}          ${IP_MASK}/16         scram-sha-256"
+                "${ECHO}" "host          ${DB_N}              ${DB_U}_notls    ${IP_MASK}/16         scram-sha-256"
+                "${ECHO}" "hostssl       adt_ops              ${DB_U}          127.0.0.1/32          scram-sha-256"
+                "${ECHO}" "hostssl       adt_ops              ${DB_U}          ${IP_MASK}/16         scram-sha-256"
+        } >> "${postgres_config}"
+else
+        "${SED}" -i "s|${DB_N_original}|${escaped_db_n}|g" "${postgres_config}"
+fi
 
-        "${service_runner}" postgresql restart
+"${service_runner}" postgresql restart
+
+TRIES=0
+while [ "${TRIES}" -lt 10 ]
+do
+        /usr/bin/pg_isready -h 127.0.0.1 -p "${DB_PORT}" >/dev/null 2>&1 && break
+        TRIES=$(( TRIES + 1 ))
+        sleep 1
+done
+
 fi
 
 exit 0

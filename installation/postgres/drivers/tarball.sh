@@ -244,7 +244,7 @@ After=network-online.target
 Wants=network-online.target
 
 [Service]
-Type=simple
+Type=notify
 User=${PG_USER}
 Group=${PG_USER}
 Environment=PGDATA=${DATA_DIR}

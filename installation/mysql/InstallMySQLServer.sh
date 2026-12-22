@@ -370,10 +370,11 @@ socket = /run/mysqld/mysqld.sock
 datadir = ${DATADIR}
 pid-file = /run/mysqld/mysqld.pid
 log-error = ${LOGDIR}/error.log
+mysqlx = 0
 
 # --- Character Set & Security ---
 character-set-server = utf8mb4
-collation-server = utf8mb4_0900_ai_ci
+collation-server = utf8mb4_0900_ai_ci 
 local-infile = 0
 skip-name-resolve = 1
 

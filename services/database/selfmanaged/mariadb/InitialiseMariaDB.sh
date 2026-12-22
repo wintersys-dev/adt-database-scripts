@@ -105,9 +105,8 @@ then
 fi
 
 sql_tmpl="${HOME}/services/database/selfmanaged/mariadb/live/mariadb.sql"
-cfg_tmpl="${HOME}/services/database/selfmanaged/mariadb/live/mariadb.config"
 
-if [ ! -r "${sql_tmpl}" ] || [ ! -r "${cfg_tmpl}" ]
+if [ ! -r "${sql_tmpl}" ] 
 then
 	"${ECHO}" "Error: MariaDB initialization template files missing under ${HOME}/services/database/selfmanaged/mariadb/live/" >&2
 	exit 1
@@ -180,22 +179,13 @@ umask 077
 		exit 1
 	fi
 
-	if [ "$(${ID} -u)" -eq 0 ]
+	if [ -f /etc/mysql/my.cnf ] && [ -n "${DB_PORT}" ]
 	then
-		"${CP}" "${cfg_tmpl}" /etc/mysql/mariadb.conf.d/50-server.cnf
-		if [ -f /etc/mysql/my.cnf ] && [ -n "${DB_PORT}" ]
+		if [ "$(${ID} -u)" -eq 0 ]
 		then
-			"${SED}" -i "s|3306|${DB_PORT}|g" /etc/mysql/my.cnf
-			"${SED}" -i 's|^#port|port|g' /etc/mysql/my.cnf
-			"${SED}" -i 's|^# port|port|g' /etc/mysql/my.cnf
-		fi
-	else
-		printf '%s\n' "${SERVER_USER_PASSWORD}" | "${SUDO}" -S "${CP}" "${cfg_tmpl}" /etc/mysql/mariadb.conf.d/50-server.cnf
-		if [ -f /etc/mysql/my.cnf ] && [ -n "${DB_PORT}" ]
-		then
-			printf '%s\n' "${SERVER_USER_PASSWORD}" | "${SUDO}" -S "${SED}" -i "s|3306|${DB_PORT}|g" /etc/mysql/my.cnf
-			printf '%s\n' "${SERVER_USER_PASSWORD}" | "${SUDO}" -S "${SED}" -i 's|^#port|port|g' /etc/mysql/my.cnf
-			printf '%s\n' "${SERVER_USER_PASSWORD}" | "${SUDO}" -S "${SED}" -i 's|^# port|port|g' /etc/mysql/my.cnf
+			"${SED}" -i "s|^[[:space:]]*port[[:space:]]*=.*|port = ${DB_PORT}|g" /etc/mysql/my.cnf
+		else
+			printf '%s\n' "${SERVER_USER_PASSWORD}" | "${SUDO}" -S "${SED}" -i "s|^[[:space:]]*port[[:space:]]*=.*|port = ${DB_PORT}|g" /etc/mysql/my.cnf
 		fi
 	fi
 

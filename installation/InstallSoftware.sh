@@ -1,11 +1,11 @@
 #!/bin/sh
-#: Name:        InstallCoreSoftware.sh
+#: Name:        InstallSoftware.sh
 #: Purpose:     Install core base software on the database server.
 #: Author:      Peter Winter
 #: Date:        20/12/2026
 #: Version:     1.0
 #:
-#: Usage:       InstallCoreSoftware.sh [-h|--help]
+#: Usage:       InstallSoftware.sh [-h|--help]
 ###################################################################################
 # License Agreement:
 # This file is part of The Wintersys Agile Deployment Toolkit.

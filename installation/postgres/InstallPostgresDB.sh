@@ -61,6 +61,7 @@ SERVICE_NAME="postgresql"
 PG_CONF="" 
 PG_HBA=""
 DOC_URL=""
+BUILD_LOG=""
 
 
 DRIVER_DIR="${DRIVER_DIR:-${HOME}/installation/postgres/drivers}"

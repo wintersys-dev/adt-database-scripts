@@ -268,16 +268,10 @@ driver_install_software() {
 driver_configure_backend() {
 	[ "${CLIENT_ONLY:-0}" -eq 0 ] || return 0
 
-	"${CAT:-cat}" >> "${CONFIG_FILE}" <<EOF
-user = mysql
-basedir = ${CURRENT}
-datadir = ${DATADIR}
-socket = /run/mysqld/mysqld.sock
-pid-file = /run/mysqld/mysqld.pid
-log-error = ${LOGDIR}/error.log
-EOF
+	"${PRINTF:-printf}" 'basedir = %s\n' "${CURRENT}" >> "${CONFIG_FILE}"
 	"${CURRENT}/bin/mysqld" --defaults-file=/etc/mysql/my.cnf --initialize-insecure --user=mysql --datadir="${DATADIR}"
 }
+
 
 driver_register_services() {
 	"${CAT:-cat}" > "${UNIT}" <<'EOF'

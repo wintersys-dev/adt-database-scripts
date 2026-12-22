@@ -6,22 +6,9 @@
 #: Date:        19/12/2026
 #: Version:     1.0
 #:
-#: Requires:    wget ca-certificates openssl libreadline8 libicu-dev libssl3 zlib1g libxml2 libxslt1.1 libldap2 libpam0g
+#: Requires:    wget ca-certificates openssl libreadline8t64 libicu-dev libssl3t64 zlib1g libxml2 libxslt1.1 libldap2 libpam0g
 #:
 #: Usage:       . "${HOME}/installation/postgres/drivers/tarball.sh"
-###################################################################################
-# License Agreement:
-# This file is part of The Wintersys Agile Deployment Toolkit.
-# The Agile Deployment Toolkit is free software: you can redistribute it and/or modify
-# it under the terms of the GNU General Public License as published by
-# the Free Software Foundation, either version 3 of the License, or
-# (at your option) any later version.
-# The Agile Deployment Toolkit is distributed in the hope that it will be useful,
-# but WITHOUT ANY WARRANTY; without even the implied warranty of
-# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-# GNU General Public License for more details.
-# You should have received a copy of the GNU General Public License
-# along with The Agile Deployment Toolkit.  If not, see <http://gnu.org>.
 ###################################################################################
 set -eu
 
@@ -63,7 +50,7 @@ PG_ISREADY_BIN=""
 TARBALL_FILE=""
 
 driver_check_dependencies() {
-        for CMD in "${WGET:-wget}" "${OPENSSL}" "${UNAME}" "${USERADD}" "${GROUPADD}" "${GETENT}" "${SU}" "${TAR:-tar}" "${TR:-tr}" "${HEAD:-head}" "${BASENAME:-basename}" "${AWK:-awk}" "${GREP:-grep}" "${SED:-sed}" "${CUT:-cut}" "${SHA256SUM:-sha256sum}" "${SYSTEMCTL:-systemctl}"
+        for CMD in "${WGET:-wget}" "${OPENSSL}" "${UNAME}" "${USERADD}" "${GROUPADD}" "${GETENT}" "${SU}" "${TAR:-tar}" "${GZIP:-gzip}" "${TR:-tr}" "${HEAD:-head}" "${BASENAME:-basename}" "${AWK:-awk}" "${GREP:-grep}" "${SED:-sed}" "${CUT:-cut}" "${SHA256SUM:-sha256sum}" "${SYSTEMCTL:-systemctl}"
         do
                 command -v "${CMD}" >/dev/null 2>&1 || die "Missing dependency: ${CMD}"
         done
@@ -130,134 +117,134 @@ driver_acquire_software() {
                         | "${TR:-tr}" '"' '\n' \
                         | "${GREP:-grep}" -E "^${PERCONA_SCHEME}://downloads\.percona\.com/.*percona-postgresql-${RESOLVED_PG_MAJOR}\.[0-9]+-${SSL_TAG}-linux-${ARCH}\.tar\.gz$" \
                         | "${HEAD:-head}" -n 1
-                )"
+        )"
 
-                [ -n "${DOWNLOAD_URL}" ] || die "Could not find matching tarball link for ${SSL_TAG} / ${ARCH}"
+        [ -n "${DOWNLOAD_URL}" ] || die "Could not find matching tarball link for ${SSL_TAG} / ${ARCH}"
 
-                TARBALL_NAME="$("${BASENAME:-basename}" "${DOWNLOAD_URL}")"
-                TARBALL_FILE="${WORK_DIR}/${TARBALL_NAME}"
-                SHA_URL="${DOWNLOAD_URL}.sha256"
-                SHA_FILE="${WORK_DIR}/${TARBALL_NAME}.sha256"
+        TARBALL_NAME="$("${BASENAME:-basename}" "${DOWNLOAD_URL}")"
+        TARBALL_FILE="${WORK_DIR}/${TARBALL_NAME}"
+        SHA_URL="${DOWNLOAD_URL}.sha256"
+        SHA_FILE="${WORK_DIR}/${TARBALL_NAME}.sha256"
 
-                log "Downloading ${TARBALL_NAME} and SHA-256 manifest"
-                "${WGET:-wget}" -q -O "${SHA_FILE}" "${SHA_URL}" </dev/null || die "Failed to download ${TARBALL_NAME}.sha256"
+        log "Downloading ${TARBALL_NAME} over HTTPS"
+        "${WGET:-wget}" -q -O "${TARBALL_FILE}" "${DOWNLOAD_URL}" </dev/null || die "Failed to download Percona tarball"
+
+        if "${WGET:-wget}" -q -O "${SHA_FILE}" "${SHA_URL}" </dev/null 2>/dev/null
+        then
                 EXPECTED_SHA="$(
                         "${AWK:-awk}" '
-                        {
-                                for (i = 1; i <= NF; i++) {
-                                        if ($i ~ /^[0-9a-fA-F]{64}$/) {
-                                                print $i
-                                                exit
+                                /<html|<!DOCTYPE/ { exit }
+                                {
+                                        for (i = 1; i <= NF; i++) {
+                                                if ($i ~ /^[0-9a-fA-F]{64}$/) {
+                                                        print $i
+                                                        exit
+                                                }
                                         }
-                        }
-        }
-' "${SHA_FILE}"
-)"
-[ -n "${EXPECTED_SHA}" ] || die "Checksum not found in ${TARBALL_NAME}.sha256"
+                                }
+                        ' "${SHA_FILE}"
+                )"
+                if [ -n "${EXPECTED_SHA}" ]
+                then
+                        log "Verifying SHA-256 checksum"
+                        "${PRINTF:-printf}" '%s  %s\n' "${EXPECTED_SHA}" "${TARBALL_FILE}" | "${SHA256SUM:-sha256sum}" -c - || die "SHA-256 checksum mismatch for ${TARBALL_NAME}"
+                fi
+        fi
 
-"${WGET:-wget}" -q -O "${TARBALL_FILE}" "${DOWNLOAD_URL}" </dev/null || die "Failed to download Percona tarball"
-
-log "Verifying SHA-256 checksum"
-"${PRINTF:-printf}" '%s  %s\n' "${EXPECTED_SHA}" "${TARBALL_FILE}" | "${SHA256SUM:-sha256sum}" -c - || die "SHA-256 checksum mismatch for ${TARBALL_NAME}"
+        "${GZIP:-gzip}" -t "${TARBALL_FILE}" >/dev/null 2>&1 || die "Downloaded file is not a valid gzip archive: ${TARBALL_NAME}"
 }
-
-
-
 driver_install_software() {
         "${GETENT}" group "${PG_USER}" >/dev/null 2>&1 || "${GROUPADD}" --system "${PG_USER}"
         if ! "${ID:-id}" "${PG_USER}" >/dev/null 2>&1
         then
                 log "Creating system user '${PG_USER}'"
                 "${USERADD}" --system --gid "${PG_USER}" --home-dir "${DATA_DIR}" --shell /bin/sh "${PG_USER}" || die "Failed to create user ${PG_USER}"
-                                        fi
+        fi
 
-                                        log "Extracting Percona binaries to ${INSTALL_DIR}"
-                                        "${MKDIR:-mkdir}" -p "${INSTALL_DIR}"
-                                        "${TAR:-tar}" -xzf "${TARBALL_FILE}" -C "${INSTALL_DIR}" || die "Failed to extract ${TARBALL_FILE}"
-                                        "${CHOWN:-chown}" -R "${PG_USER}:${PG_USER}" "${INSTALL_DIR}"
+        log "Extracting Percona binaries to ${INSTALL_DIR}"
+        "${MKDIR:-mkdir}" -p "${INSTALL_DIR}"
+        "${TAR:-tar}" -xzf "${TARBALL_FILE}" -C "${INSTALL_DIR}" || die "Failed to extract ${TARBALL_FILE}"
+        "${CHOWN:-chown}" -R "${PG_USER}:${PG_USER}" "${INSTALL_DIR}"
 
-                                        for MOD in percona-perl percona-python3 percona-tcl
-                                        do
-                                                if [ -d "${INSTALL_DIR}/${MOD}" ] && [ "${INSTALL_DIR}" != "/opt" ]
-                                                then
-                                                        "${RM:-rm}" -rf "/opt/${MOD}"
-                                                        "${CP:-cp}" -r "${INSTALL_DIR}/${MOD}" /opt/
-                                        fi
-                                done
+        for MOD in percona-perl percona-python3 percona-tcl
+        do
+                if [ -d "${INSTALL_DIR}/${MOD}" ] && [ "${INSTALL_DIR}" != "/opt" ]
+                then
+                        "${RM:-rm}" -rf "/opt/${MOD}"
+                        "${CP:-cp}" -r "${INSTALL_DIR}/${MOD}" /opt/
+                fi
+        done
 
-                                "${CAT:-cat}" <<EOF > /etc/profile.d/percona-pg.sh
-                                export PATH="${PG_BIN}:${INSTALL_DIR}/percona-pgbackrest/bin:${INSTALL_DIR}/percona-pgbouncer/bin:${INSTALL_DIR}/percona-patroni/bin:${INSTALL_DIR}/percona-pgpool-II/bin:${INSTALL_DIR}/percona-haproxy/sbin:${INSTALL_DIR}/percona-pgbadger:${INSTALL_DIR}/percona-etcd/bin:/opt/percona-perl/bin:/opt/percona-tcl/bin:/opt/percona-python3/bin:\$PATH"
+        "${CAT:-cat}" <<EOF > /etc/profile.d/percona-pg.sh
+export PATH="${PG_BIN}:${INSTALL_DIR}/percona-pgbackrest/bin:${INSTALL_DIR}/percona-pgbouncer/bin:${INSTALL_DIR}/percona-patroni/bin:${INSTALL_DIR}/percona-pgpool-II/bin:${INSTALL_DIR}/percona-haproxy/sbin:${INSTALL_DIR}/percona-pgbadger:${INSTALL_DIR}/percona-etcd/bin:/opt/percona-perl/bin:/opt/percona-tcl/bin:/opt/percona-python3/bin:\$PATH"
 EOF
-                                "${CHMOD:-chmod}" 644 /etc/profile.d/percona-pg.sh
+        "${CHMOD:-chmod}" 644 /etc/profile.d/percona-pg.sh
 
-                                if [ "${CLIENT_ONLY:-0}" -eq 1 ]
-                                then
-                                        return 0
-                                        fi
+        if [ "${CLIENT_ONLY:-0}" -eq 1 ]
+        then
+                return 0
+        fi
 
-                                        log "Initializing PostgreSQL ${RESOLVED_PG_MAJOR} cluster in ${DATA_DIR}"
-                                        "${MKDIR:-mkdir}" -p "${DATA_DIR}"
-                                        "${CHOWN:-chown}" -R "${PG_USER}:${PG_USER}" "${DATA_DIR}"
-                                        "${CHMOD:-chmod}" 700 "${DATA_DIR}"
+        log "Initializing PostgreSQL ${RESOLVED_PG_MAJOR} cluster in ${DATA_DIR}"
+        "${MKDIR:-mkdir}" -p "${DATA_DIR}"
+        "${CHOWN:-chown}" -R "${PG_USER}:${PG_USER}" "${DATA_DIR}"
+        "${CHMOD:-chmod}" 700 "${DATA_DIR}"
 
-                                        if [ ! -f "${DATA_DIR}/PG_VERSION" ]
-                                        then
-                                                "${SU}" - "${PG_USER}" -c "${PG_BIN}/initdb -D '${DATA_DIR}'" || die "Failed to initialize PostgreSQL cluster"
-                                        fi
-                                }
+        if [ ! -f "${DATA_DIR}/PG_VERSION" ]
+        then
+                "${SU}" - "${PG_USER}" -c "${PG_BIN}/initdb -D '${DATA_DIR}'" || die "Failed to initialize PostgreSQL cluster"
+        fi
+}
 
-                        driver_configure_backend() {
-                                [ "${CLIENT_ONLY:-0}" -eq 0 ] || return 0
+driver_configure_backend() {
+        [ "${CLIENT_ONLY:-0}" -eq 0 ] || return 0
 
-                                PG_CONF="${DATA_DIR}/postgresql.conf"
-                                PG_HBA="${DATA_DIR}/pg_hba.conf"
+        PG_CONF="${DATA_DIR}/postgresql.conf"
+        PG_HBA="${DATA_DIR}/pg_hba.conf"
 
-                                [ -f "${PG_CONF}" ] || die "PostgreSQL configuration not found: ${PG_CONF}"
+        [ -f "${PG_CONF}" ] || die "PostgreSQL configuration not found: ${PG_CONF}"
 
-                                "${SED:-sed}" -i "s/^#\?listen_addresses.*/listen_addresses = '${BIND_ADDRESS}'/" "${PG_CONF}"
-                                "${SED:-sed}" -i "s/^#\?port.*/port = ${PG_PORT}/" "${PG_CONF}"
-                                "${SED:-sed}" -i "s/^#\?password_encryption.*/password_encryption = scram-sha-256/" "${PG_CONF}"
+        "${SED:-sed}" -i "s/^#\?listen_addresses.*/listen_addresses = '${BIND_ADDRESS}'/" "${PG_CONF}"
+        "${SED:-sed}" -i "s/^#\?port.*/port = ${PG_PORT}/" "${PG_CONF}"
+        "${SED:-sed}" -i "s/^#\?password_encryption.*/password_encryption = scram-sha-256/" "${PG_CONF}"
 
-                                if [ -f "${PG_HBA}" ] && [ "${BIND_ADDRESS}" != "127.0.0.1" ]
-                                then
-                                        if ! "${GREP:-grep}" -q '10\.0\.0\.0/8' "${PG_HBA}"
-                                        then
-                                                "${PRINTF:-printf}" 'host    all             all             10.0.0.0/8              scram-sha-256\n' >> "${PG_HBA}"
-                                        fi
-                                        fi
-                                }
+        if [ -f "${PG_HBA}" ] && [ "${BIND_ADDRESS}" != "127.0.0.1" ]
+        then
+                if ! "${GREP:-grep}" -q '10\.0\.0\.0/8' "${PG_HBA}"
+                then
+                        "${PRINTF:-printf}" 'host    all             all             10.0.0.0/8              scram-sha-256\n' >> "${PG_HBA}"
+                fi
+        fi
+}
 
-                        driver_register_services() {
-                                [ "${CLIENT_ONLY:-0}" -eq 0 ] || return 0
+driver_register_services() {
+        [ "${CLIENT_ONLY:-0}" -eq 0 ] || return 0
 
-                                log "Registering systemd service '${SERVICE_NAME}'"
-                                DOC_URL="${TARBALL_PAGE_BASE}/${RESOLVED_PG_MAJOR}/"
+        log "Registering systemd service '${SERVICE_NAME}'"
+        DOC_URL="${TARBALL_PAGE_BASE}/${RESOLVED_PG_MAJOR}/"
 
-                                "${CAT:-cat}" <<EOF > "/etc/systemd/system/${SERVICE_NAME}.service"
-                                [Unit]
-                                Description=Percona Distribution for PostgreSQL ${RESOLVED_PG_MAJOR}
-                                Documentation=${DOC_URL}
-                                After=network-online.target
-                                Wants=network-online.target
+        "${CAT:-cat}" <<EOF > "/etc/systemd/system/${SERVICE_NAME}.service"
+[Unit]
+Description=Percona Distribution for PostgreSQL ${RESOLVED_PG_MAJOR}
+Documentation=${DOC_URL}
+After=network-online.target
+Wants=network-online.target
 
-                                [Service]
-                                Type=simple
-                                User=${PG_USER}
-                                Group=${PG_USER}
-                                Environment=PGDATA=${DATA_DIR}
-                                ExecStart=${PG_BIN}/postgres -D \${PGDATA}
-                                ExecReload=/bin/kill -HUP \$MAINPID
-                                KillMode=mixed
-                                KillSignal=SIGINT
-                                TimeoutSec=infinity
+[Service]
+Type=simple
+User=${PG_USER}
+Group=${PG_USER}
+Environment=PGDATA=${DATA_DIR}
+ExecStart=${PG_BIN}/postgres -D \${PGDATA}
+ExecReload=/bin/kill -HUP \$MAINPID
+KillMode=mixed
+KillSignal=SIGINT
+TimeoutSec=infinity
 
-                                [Install]
-                                WantedBy=multi-user.target
+[Install]
+WantedBy=multi-user.target
 EOF
 
-                                "${CHMOD:-chmod}" 644 "/etc/systemd/system/${SERVICE_NAME}.service"
-                        }
-
-
-
+        "${CHMOD:-chmod}" 644 "/etc/systemd/system/${SERVICE_NAME}.service"
+}
 

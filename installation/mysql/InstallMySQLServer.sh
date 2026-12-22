@@ -409,28 +409,23 @@ EOF
 }
 
 
-
-
 apply_permissions() {
-	log "Applying MySQL filesystem permissions"
-	"${CHOWN:-chown}" -R root:root "${CONFIGDIR}"
-	"${CHMOD:-chmod}" 755 "${CONFIGDIR}" "${CONFIGDIR}/conf.d" "${CONFIGDIR}/mysql.conf.d"
-	if [ -f "${CONFIGDIR}/my.cnf" ]
-	then
-		"${CHMOD:-chmod}" 644 "${CONFIGDIR}/my.cnf"
-	fi
+        log "Applying MySQL filesystem permissions"
+        "${CHOWN:-chown}" -R root:root "${CONFIGDIR}"
+        "${CHMOD:-chmod}" 755 "${CONFIGDIR}"
+        "${CHMOD:-chmod}" 644 "${CONFIG_FILE}"
 
-	[ "${CLIENT_ONLY}" -eq 0 ] || return 0
+        [ "${CLIENT_ONLY}" -eq 0 ] || return 0
 
-	"${CHMOD:-chmod}" 644 "${CONFIG_FILE}"
-	"${CHOWN:-chown}" -R mysql:mysql "${DATADIR}" "${LOGDIR}"
-	"${CHMOD:-chmod}" 750 "${DATADIR}" "${LOGDIR}"
-	"${FIND:-find}" "${LOGDIR}" -type f -exec "${CHMOD:-chmod}" 640 {} +
+        "${CHOWN:-chown}" -R mysql:mysql "${DATADIR}" "${LOGDIR}"
+        "${CHMOD:-chmod}" 750 "${DATADIR}" "${LOGDIR}"
+        "${FIND:-find}" "${LOGDIR}" -type f -exec "${CHMOD:-chmod}" 640 {} +
 
-	"${MKDIR:-mkdir}" -p /run/mysqld
-	"${CHOWN:-chown}" mysql:mysql /run/mysqld
-	"${CHMOD:-chmod}" 755 /run/mysqld
+        "${MKDIR:-mkdir}" -p /run/mysqld
+        "${CHOWN:-chown}" mysql:mysql /run/mysqld
+        "${CHMOD:-chmod}" 755 /run/mysqld
 }
+
 
 register_services() {
 	[ "${CLIENT_ONLY}" -eq 0 ] || return 0

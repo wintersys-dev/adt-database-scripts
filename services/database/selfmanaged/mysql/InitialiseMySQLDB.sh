@@ -72,6 +72,25 @@ set +e
 IP_MASK="$("${config_extractor}" 'IPMASK')"
 DB_PORT="$("${config_extractor}" 'DBPORT')"
 SERVER_USER_PASSWORD="$("${config_extractor}" 'SERVERUSERPASSWORD')"
+set -e
+
+if [ -z "${IP_MASK}" ]
+then
+        LOCAL_PRIV_IP="$(
+                ip -4 addr show scope global 2>/dev/null \
+                        | "${AWK:-awk}" '/inet / {
+                                sub(/\/.*/, "", $2)
+                                if ($2 ~ /^(10\.|172\.(1[6-9]|2[0-9]|3[01])\.|192\.168\.|198\.1[89]\.)/) {
+                                        print $2
+                                        exit
+                                }
+                        }'
+        )"
+        if [ -n "${LOCAL_PRIV_IP}" ]
+        then
+                IP_MASK="$("${PRINTF:-printf}" '%s' "${LOCAL_PRIV_IP}" | "${AWK:-awk}" -F. '{print $1"."$2".%.%"}')"
+        fi
+fi
 
 if [ -f /tmp/original_credentials.dat ]
 then

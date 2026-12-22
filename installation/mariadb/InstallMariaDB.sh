@@ -271,6 +271,37 @@ install_software() {
         driver_install_software
 }
 
+#configure_software() {
+#        log "Writing shared MariaDB configuration"
+#        "${MKDIR:-mkdir}" -p "${CONFIGDIR}/conf.d" "${CONFIGDIR}/mariadb.conf.d"
+#
+ #       if [ "${DRIVER}" != "nala" ]
+  #      then
+  #              "${CAT:-cat}" > "${CONFIGDIR}/my.cnf" <<EOF
+#[client]
+#port = ${MARIADB_PORT}
+#socket = /run/mysqld/mysqld.sock
+
+#!includedir ${CONFIGDIR}/conf.d/
+#!includedir ${CONFIGDIR}/mariadb.conf.d/
+#EOF
+#"${LN:-ln}" -sfn "${CONFIGDIR}/my.cnf" /etc/my.cnf
+#        fi
+#
+ #       [ "${CLIENT_ONLY}" -eq 0 ] || return 0
+#
+ #       "${MKDIR:-mkdir}" -p "${DATADIR}" "${LOGDIR}"
+  #      "${CAT:-cat}" > "${CONFIG_FILE}" <<EOF
+#[mysqld]
+#port = ${MARIADB_PORT}
+#bind-address = ${BIND_ADDRESS}
+#character-set-server = utf8mb4
+#collation-server = utf8mb4_unicode_ci
+#EOF
+#
+#driver_configure_backend
+#}
+
 configure_software() {
         log "Writing shared MariaDB configuration"
         "${MKDIR:-mkdir}" -p "${CONFIGDIR}/conf.d" "${CONFIGDIR}/mariadb.conf.d"
@@ -281,6 +312,7 @@ configure_software() {
 [client]
 port = ${MARIADB_PORT}
 socket = /run/mysqld/mysqld.sock
+default-character-set = utf8mb4
 
 !includedir ${CONFIGDIR}/conf.d/
 !includedir ${CONFIGDIR}/mariadb.conf.d/
@@ -297,10 +329,54 @@ port = ${MARIADB_PORT}
 bind-address = ${BIND_ADDRESS}
 character-set-server = utf8mb4
 collation-server = utf8mb4_unicode_ci
+socket = /run/mysqld/mysqld.sock
+
+# --- Paths (Verify these match your install!) ---
+basedir         = /usr/local/mysql
+datadir         = /usr/local/mysql/data
+pid-file        = /usr/local/mysql/data/mysqld.pid
+log-error       = /var/log/mysqld.log
+
+# --- Character Set ---
+character-set-server  = utf8mb4
+collation-server      = utf8mb4_unicode_ci
+
+# --- Core InnoDB Memory (Tuned for 1GB RAM) ---
+innodb_buffer_pool_size = 128M
+innodb_log_buffer_size  = 8M
+innodb_flush_method     = O_DIRECT
+
+# --- Connection & Cache Limits ---
+max_connections         = 30
+thread_cache_size       = 4
+table_open_cache        = 200
+table_definition_cache  = 200
+
+# --- Per-Thread Buffers (Prevents RAM spikes) ---
+sort_buffer_size        = 256K
+read_buffer_size        = 256K
+read_rnd_buffer_size    = 256K
+join_buffer_size        = 256K
+tmp_table_size          = 16M
+max_heap_table_size     = 16M
+
+# --- Disable Heavy Diagnostics (Saves ~100MB+ RAM) ---
+performance_schema      = OFF
+
+# --- Disk & Binary Log Safety (Prevents disk fill-up) ---
+skip-name-resolve
+binlog_expire_logs_seconds = 259200
+max_binlog_size            = 50M
+
 EOF
 
 driver_configure_backend
 }
+
+
+
+
+
 
 apply_permissions() {
         log "Applying MariaDB filesystem permissions"

@@ -44,17 +44,51 @@ install_postgres_client_script="${HOME}/installation/InstallPostgresClient.sh"
 
 if [ "$("${check_config_value_script}" DATABASEINSTALLATIONTYPE:DBaaS)" = "1" ] && [ "$("${check_config_value_script}" DATABASEDBaaSINSTALLATIONTYPE:Maria)" = "1" ]
 then
-	"${install_maria_db_client_script}" ${BUILDOS}
+        driver="nala"
+        [ -n "$("${AWK:-/usr/bin/awk}" -F':' '/^MARIADB:tarball/' "${software_file}" 2>/dev/null | "${TR:-/usr/bin/tr}" -d ' ')" ] && driver="tarball"
+        [ -n "$("${AWK:-/usr/bin/awk}" -F':' '/^MARIADB:source/' "${software_file}" 2>/dev/null | "${TR:-/usr/bin/tr}" -d ' ')" ] && driver="source"
+
+
+        version="$("${AWK:-/usr/bin/awk}" -F':' '/^MARIADB:version/' "${software_file}" | "${AWK:-/usr/bin/awk}" -F':' '{print $NF}' 2>/dev/null | "${TR:-/usr/bin/tr}" -d ' ')"
+       
+        if [ "${version}" = "" ]
+        then
+                version="12.3.4"
+        fi
+		
+		"${install_maria_db_client_script}" --driver "${driver}" --version "${version}" --client-only
 fi
 
 if [ "$("${check_config_value_script}" DATABASEINSTALLATIONTYPE:DBaaS)" = "1" ] && [ "$("${check_config_value_script}" DATABASEDBaaSINSTALLATIONTYPE:MySQL)" = "1" ]
 then
-	"${install_my_sql_client_script}" ${BUILDOS}
+        driver="nala"
+        [ -n "$("${AWK:-/usr/bin/awk}" -F':' '/^MYSQL:tarball/' "${software_file}" 2>/dev/null | "${TR:-/usr/bin/tr}" -d ' ')" ] && driver="tarball"
+        [ -n "$("${AWK:-/usr/bin/awk}" -F':' '/^MYSQL:source/' "${software_file}" 2>/dev/null | "${TR:-/usr/bin/tr}" -d ' ')" ] && driver="source"
+
+        version="$("${AWK:-/usr/bin/awk}" -F':' '/^MYSQL:version/' "${software_file}" | "${AWK:-/usr/bin/awk}" -F':' '{print $NF}' 2>/dev/null | "${TR:-/usr/bin/tr}" -d ' ')"
+        
+        if [ "${version}" = "" ]
+        then
+                version="9.7.4.1"
+        fi
+	
+		"${install_my_sql_client_script}" --driver "${driver}" --version "${version}" --client-only
 fi
 
 if [ "$("${check_config_value_script}" DATABASEINSTALLATIONTYPE:DBaaS)" = "1" ] && [ "$("${check_config_value_script}" DATABASEDBaaSINSTALLATIONTYPE:Postgres)" = "1" ]
 then
-	"${install_postgres_client_script}" ${BUILDOS}
+        driver="nala"
+        [ -n "$("${AWK:-/usr/bin/awk}" -F':' '/^Postgres:tarball/' "${software_file}" 2>/dev/null | "${TR:-/usr/bin/tr}" -d ' ')" ] && driver="tarball"
+        [ -n "$("${AWK:-/usr/bin/awk}" -F':' '/^Postgres:source/' "${software_file}" 2>/dev/null | "${TR:-/usr/bin/tr}" -d ' ')" ] && driver="source"
+
+        version="$("${AWK:-/usr/bin/awk}" -F':' '/^Postgres:version/' "${software_file}" | "${AWK:-/usr/bin/awk}" -F':' '{print $NF}' 2>/dev/null | "${TR:-/usr/bin/tr}" -d ' ')"
+        
+        if [ "${version}" = "" ]
+        then
+                version="18"
+        fi
+	
+		"${install_postgres_client_script}" --driver "${driver}" --version "${version}" --client-only
 fi
 
 "${TOUCH}" ${HOME}/runtime/DATABASE_CLIENT_INSTALLED

@@ -99,7 +99,6 @@ set mouse=r
 set nobackup
 set formatoptions-=or
 
-" Chromebook-friendly paste mode (\p in Normal mode, auto-resets on Esc)
 nnoremap <leader>p :set paste<CR>i
 augroup PasteAutoOff
     autocmd!

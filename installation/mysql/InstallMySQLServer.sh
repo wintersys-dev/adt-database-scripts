@@ -328,21 +328,19 @@ install_software() {
 
 configure_software() {
 	log "Writing shared MySQL configuration"
-	"${MKDIR:-mkdir}" -p "${CONFIGDIR}/conf.d" "${CONFIGDIR}/mysql.conf.d"
+	"${MKDIR:-mkdir}" -p "${CONFIGDIR}"
 
-	if [ "${DRIVER}" != "nala" ]
+	if command -v update-alternatives >/dev/null 2>&1
 	then
-		"${CAT:-cat}" > "${CONFIGDIR}/my.cnf" <<EOF
+		update-alternatives --remove-all my.cnf >/dev/null 2>&1 || true
+	fi
+	"${RM:-rm}" -f "${CONFIG_FILE}" /etc/my.cnf
+
+	"${CAT:-cat}" > "${CONFIG_FILE}" <<EOF
 [client]
 port = ${MYSQL_PORT}
 socket = /run/mysqld/mysqld.sock
-default-character-set = utf8mb4
-
-!includedir ${CONFIGDIR}/conf.d/
-!includedir ${CONFIGDIR}/mysql.conf.d/
 EOF
-		"${LN:-ln}" -sfn "${CONFIGDIR}/my.cnf" /etc/my.cnf
-	fi
 
 	[ "${CLIENT_ONLY}" -eq 0 ] || return 0
 
@@ -362,18 +360,13 @@ EOF
 		[ "${MAX_CONNS}" -le 150 ] || MAX_CONNS=150
 	fi
 
-	BASEDIR_LINE=""
-	if [ "${DRIVER}" != "nala" ]
-	then
-		BASEDIR_LINE="basedir = /opt/mysql/current"
-	fi
+	"${CAT:-cat}" >> "${CONFIG_FILE}" <<EOF
 
-	"${CAT:-cat}" > "${CONFIG_FILE}" <<EOF
 [mysqld]
+user = mysql
 port = ${MYSQL_PORT}
 bind-address = ${BIND_ADDRESS}
 socket = /run/mysqld/mysqld.sock
-${BASEDIR_LINE}
 datadir = ${DATADIR}
 pid-file = /run/mysqld/mysqld.pid
 log-error = ${LOGDIR}/error.log
@@ -413,6 +406,7 @@ EOF
 
 	driver_configure_backend
 }
+
 
 
 

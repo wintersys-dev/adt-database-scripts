@@ -60,6 +60,8 @@ CLIENT_ONLY=0
 SERVICE_NAME="postgresql"
 PG_CONF="" 
 PG_HBA=""
+DOC_URL=""
+
 
 DRIVER_DIR="${DRIVER_DIR:-${HOME}/installation/postgres/drivers}"
 TMP="/var/tmp/postgres-install-$$"
@@ -190,20 +192,20 @@ check_environment() {
                         | "${SED:-sed}" -e 's/^#: Requires:[[:space:]]*//' \
                         | "${TR:-tr}" '\n' ' ' \
                         || true
-        )"
+                )"
 
-        if [ -n "${REQUIRED_PACKAGES}" ]
-        then
-                NALA_WRAPPER="${NALA_WRAPPER:-${HOME}/installation/nala_wrapper.sh}"
-                [ -x "${NALA_WRAPPER}" ] || die "Missing or non-executable nala_wrapper.sh: ${NALA_WRAPPER}"
-                log "Installing driver prerequisites: ${REQUIRED_PACKAGES}"
-                # Word splitting is intentional here for space-separated package list
-                # shellcheck disable=SC2086
-                "${NALA_WRAPPER}" install -y ${REQUIRED_PACKAGES} || die "Failed to install driver prerequisites"
-        fi
+                if [ -n "${REQUIRED_PACKAGES}" ]
+                then
+                        NALA_WRAPPER="${NALA_WRAPPER:-${HOME}/installation/nala_wrapper.sh}"
+                        [ -x "${NALA_WRAPPER}" ] || die "Missing or non-executable nala_wrapper.sh: ${NALA_WRAPPER}"
+                        log "Installing driver prerequisites: ${REQUIRED_PACKAGES}"
+                        # Word splitting is intentional here for space-separated package list
+                        # shellcheck disable=SC2086
+                        "${NALA_WRAPPER}" install -y ${REQUIRED_PACKAGES} || die "Failed to install driver prerequisites"
+                fi
 
-        . "${DRIVER_FILE}"
-}
+                . "${DRIVER_FILE}"
+        }
 
 check_dependencies() {
         set -- "${AWK:-awk}" "${GREP:-grep}" "${SED:-sed}" "${CUT:-cut}" "${TR:-tr}" "${FIND:-find}" "${MKDIR:-mkdir}" "${CHOWN:-chown}" "${CHMOD:-chmod}"

@@ -1,6 +1,6 @@
 #!/bin/sh
 #: Name:        InstallDatabaseClient.sh
-#: Purpose:     This script installs the CLI database client for our database. This
+#: Purpose:     This script installs the CLI database client for our database.
 #: Author:      Peter Winter
 #: Date:        16/12/2026
 #: Version:     1.0

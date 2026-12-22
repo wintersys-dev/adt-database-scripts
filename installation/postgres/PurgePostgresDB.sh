@@ -79,7 +79,7 @@ rm -rf /etc/systemd/system/postgresql.service /etc/systemd/system/postgresql.ser
 systemctl daemon-reload
 systemctl reset-failed || true
 
-log "Removing custom binary installations and symlinks"
+log "Removing custom binary installations, symlinks, and wrappers"
 rm -rf /opt/postgres /opt/pgdistro /opt/percona-perl /opt/percona-python3 /opt/percona-tcl /etc/profile.d/percona-pg.sh
 
 for FILE in /usr/sbin/postgres /usr/sbin/initdb /usr/sbin/pg_ctl /usr/bin/psql /usr/bin/pg_dump /usr/bin/pg_dumpall /usr/bin/pg_restore /usr/bin/pg_isready /usr/bin/createdb /usr/bin/dropdb /usr/bin/createuser /usr/bin/dropuser; do
@@ -88,6 +88,8 @@ for FILE in /usr/sbin/postgres /usr/sbin/initdb /usr/sbin/pg_ctl /usr/bin/psql /
                 case "$TARGET" in
                         /opt/postgres/*|/opt/pgdistro/*|/nix/store/*|/gnu/store/*) rm -f "$FILE" ;;
                 esac
+        elif [ -f "$FILE" ] && grep -q '/opt/pgdistro/' "$FILE" 2>/dev/null; then
+                rm -f "$FILE"
         fi
 done
 

@@ -165,19 +165,27 @@ driver_acquire_software() {
                                                 "${MKDIR:-mkdir}" -p "${INSTALL_DIR}"
                                                 "${TAR:-tar}" -xzf "${TARBALL_FILE}" -C "${INSTALL_DIR}" || die "Failed to extract ${TARBALL_FILE}"
                                                 "${CHOWN:-chown}" -R "${PG_USER}:${PG_USER}" "${INSTALL_DIR}"
-
-                                                for MOD in percona-perl percona-python3 percona-tcl
+                                                for BIN in psql pg_dump pg_dumpall pg_restore pg_isready createdb dropdb createuser dropuser
                                                 do
-                                                        if [ -d "${INSTALL_DIR}/${MOD}" ] && [ "${INSTALL_DIR}" != "/opt" ]
+                                                        if [ -x "${PG_BIN}/${BIN}" ]
                                                         then
-                                                                "${RM:-rm}" -rf "/opt/${MOD}"
-                                                                "${CP:-cp}" -r "${INSTALL_DIR}/${MOD}" /opt/
+                                                                "${LN:-ln}" -sf "${PG_BIN}/${BIN}" "/usr/bin/${BIN}"
+                                                fi
+                                        done
+
+
+                                        for MOD in percona-perl percona-python3 percona-tcl
+                                        do
+                                                if [ -d "${INSTALL_DIR}/${MOD}" ] && [ "${INSTALL_DIR}" != "/opt" ]
+                                                then
+                                                        "${RM:-rm}" -rf "/opt/${MOD}"
+                                                        "${CP:-cp}" -r "${INSTALL_DIR}/${MOD}" /opt/
                                                 fi
                                         done
 
                                         "${CAT:-cat}" <<EOF > /etc/profile.d/percona-pg.sh
                                         export PATH="${PG_BIN}:${INSTALL_DIR}/percona-pgbackrest/bin:${INSTALL_DIR}/percona-pgbouncer/bin:${INSTALL_DIR}/percona-patroni/bin:${INSTALL_DIR}/percona-pgpool-II/bin:${INSTALL_DIR}/percona-haproxy/sbin:${INSTALL_DIR}/percona-pgbadger:${INSTALL_DIR}/percona-etcd/bin:/opt/percona-perl/bin:/opt/percona-tcl/bin:/opt/percona-python3/bin:\$PATH"
-EOF
+                                        EOF
                                         "${CHMOD:-chmod}" 644 /etc/profile.d/percona-pg.sh
 
                                         if [ "${CLIENT_ONLY:-0}" -eq 1 ]
@@ -217,6 +225,7 @@ EOF
                                                 fi
                                         }
 
+
                                 driver_register_services() {
                                         [ "${CLIENT_ONLY:-0}" -eq 0 ] || return 0
 
@@ -236,6 +245,7 @@ EOF
                                         Group=${PG_USER}
                                         Environment=PGDATA=${DATA_DIR}
                                         ExecStart=${PG_BIN}/postgres -D \${PGDATA}
+                                        ExecStartPost=/bin/sh -c 'for i in 1 2 3 4 5 6 7 8 9 10; do /usr/bin/pg_isready -h 127.0.0.1 -p ${PG_PORT} >/dev/null 2>&1 && exit 0; sleep 1; done; exit 1'
                                         ExecReload=/bin/kill -HUP \$MAINPID
                                         KillMode=mixed
                                         KillSignal=SIGINT

@@ -66,7 +66,7 @@ DRIVER_DIR="${DRIVER_DIR:-${HOME}/installation/mysql/drivers}"
 DATADIR="/var/lib/mysql"
 LOGDIR="/var/log/mysql"
 CONFIGDIR="/etc/mysql"
-CONFIG_FILE="${CONFIGDIR}/mysql.conf.d/99-provisioning.cnf"
+CONFIG_FILE="${CONFIGDIR}/my.cnf"
 UNIT="/etc/systemd/system/mysql.service"
 TMP="/var/tmp/mysql-install-$$"
 

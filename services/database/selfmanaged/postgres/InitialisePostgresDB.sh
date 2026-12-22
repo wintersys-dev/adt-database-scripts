@@ -71,8 +71,16 @@ else
 fi
 set -e
 
+
 IP_MASK="$("${PRINTF}" '%s\n' "${IP_MASK}" | "${SED}" 's/%/0/g')"
 DB_PORT="${DB_PORT:-5432}"
+if [ -z "${IP_MASK}" ]
+then
+        IP_MASK="10.0.0.0"  #this is hardcoded get it from VPC_RANGE instead
+        IP_CIDR="8"
+else
+        IP_CIDR="16"
+fi
 
 case "${DB_U}" in
         *::*)

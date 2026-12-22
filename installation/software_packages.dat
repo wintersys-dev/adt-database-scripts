@@ -14,4 +14,5 @@ libio-socket-ssl-perl
 sendemail 
 shellcheck 
 ssmtp 
+ufw
 mailutils

@@ -41,6 +41,8 @@ then
 fi
 
 check_build_style_script="${HOME}/utilities/config/CheckBuildStyle.sh"
+nala_wrapper="${HOME}/installation/nala_wrapper.sh"
+
 
 if [ "$("${check_build_style_script}" '^FAIL2BAN:active')" = "1" ]
 then

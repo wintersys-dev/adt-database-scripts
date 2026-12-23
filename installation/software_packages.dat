@@ -9,4 +9,4 @@ unzip
 s3cmd 
 python3-dateutil 
 shellcheck 
-ufw
+

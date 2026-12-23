@@ -40,26 +40,28 @@ then
         "${MKDIR}" ${HOME}/installation/logs
 fi
 
-#if [ "$(${GREP} "^FAIL2BAN:*" ${BUILD_HOME}/configuration/software.dat | ${GREP} active)" != "" ]
-#then
+check_build_style_script="${HOME}/utilities/config/CheckBuildStyle.sh"
+
+if [ "$("${check_build_style_script}" '^FAIL2BAN:active')" = "1" ]
+then
   ${HOME}/installation/InstallFail2Ban.sh
-#fi
+fi
 
-#if [ "$(${GREP} "^FIREWALL:*" ${BUILD_HOME}/configuration/software.dat | ${AWK} -F':' '{print $2}')" = "iptables" ]
-#then
+if [ "$("${check_build_style_script}" '^FIREWALL:iptables')" = "1" ]
+then
   ${HOME}/installation/InstallIPTables.sh
-#fi
+fi
 
-if [ "$("${check_build_style_script}" 'EMAILUTIL:sendemail')" = "1" ]
+if [ "$("${check_build_style_script}" '^EMAILUTIL:sendemail')" = "1" ]
 then
         "${nala_wrapper}" install -y --no-install-recommends sendemail libnet-ssleay-perl libio-socket-ssl-perl
-elif [ "$("${check_build_style_script}" 'EMAILUTIL:ssmtp')" = "1" ]
+elif [ "$("${check_build_style_script}" '^EMAILUTIL:ssmtp')" = "1" ]
 then
         "${nala_wrapper}" install -y --no-install-recommends ssmtp
-elif [ "$("${check_build_style_script}" 'EMAILUTIL:msmtp')" = "1" ]
+elif [ "$("${check_build_style_script}" '^EMAILUTIL:msmtp')" = "1" ]
 then
         "${nala_wrapper}" install -y --no-install-recommends msmtp msmtp-mta
-elif [ "$("${check_build_style_script}" 'EMAILUTIL:mailutils')" = "1" ]
+elif [ "$("${check_build_style_script}" '^EMAILUTIL:mailutils')" = "1" ]
 then
         "${nala_wrapper}" install -y --no-install-recommends mailutils
 fi

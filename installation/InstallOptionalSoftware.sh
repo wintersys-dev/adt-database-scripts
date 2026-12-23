@@ -47,10 +47,10 @@ then
   ${HOME}/installation/InstallFail2Ban.sh
 fi
 
-if [ "$("${check_build_style_script}" '^FIREWALL:iptables')" = "1" ]
-then
-  ${HOME}/installation/InstallIPTables.sh
-fi
+#if [ "$("${check_build_style_script}" '^FIREWALL:iptables')" = "1" ]
+#then
+#  ${HOME}/installation/InstallIPTables.sh
+#fi
 
 if [ "$("${check_build_style_script}" 'EMAILUTIL:sendemail')" = "1" ]
 then

@@ -42,6 +42,6 @@ then
 	DEBIAN_FRONTEND=noninteractive "${APT_GET:-/usr/bin/apt-get}" purge -y ufw </dev/null
 fi
 
-DEBIAN_FRONTEND=noninteractive "${NALA:-/usr/bin/nala}" install -y iptables netfilter-persistent iptables-persistent </dev/null
+DEBIAN_FRONTEND=noninteractive "${NALA:-/usr/bin/nala}" install -y iptables ipset netfilter-persistent iptables-persistent </dev/null
 
 

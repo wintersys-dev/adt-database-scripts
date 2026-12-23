@@ -3,16 +3,10 @@
 #clamav-daemon 
 #clamav-freshclam 
 #clamdscan 
-fail2ban 
 golang-go 
 rclone 
 unzip 
 s3cmd 
 python3-dateutil 
-libnet-ssleay-perl 
-libio-socket-ssl-perl 
-sendemail 
 shellcheck 
-ssmtp 
 ufw
-mailutils

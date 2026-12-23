@@ -145,10 +145,17 @@ then
 fi
 
 #Make sure all tables are set to INNODB in our new database
-if ! "${enforce_engine_type_script}"
-then
+#if ! "${enforce_engine_type_script}"
+#then
+#        "${ECHO}" "WARNING: EnforceEngineType.sh completed with errors (exit code: $?)." >&2
+#fi
+
+(
+    if ! "${enforce_engine_type_script}"
+	then
         "${ECHO}" "WARNING: EnforceEngineType.sh completed with errors (exit code: $?)." >&2
-fi
+    fi
+) &
 
 #And so we can gain confidence that our database has installed correctly by looking for our special marker table
 if [ "$("${connect_to_my_sqldb_script}" 'show tables' "yes" "no" | "${GREP}" 'zzzz')" != "" ]

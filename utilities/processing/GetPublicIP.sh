@@ -45,4 +45,8 @@ get_public_ip() {
 }
 
 PUBLIC_IP=$(get_public_ip)
+
+store_config_value_script="${HOME}/utilities/config/StoreConfigValue.sh"
+"${store_config_value_script}" 'MYPUBLICIP' "${PUBLIC_IP}"
+
 printf '%s\n' "$PUBLIC_IP"

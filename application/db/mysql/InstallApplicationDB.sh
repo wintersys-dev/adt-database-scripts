@@ -142,10 +142,17 @@ then
         exit
 fi
 
-if ! "${enforce_engine_type_script}"
-then
+#if ! "${enforce_engine_type_script}"
+#then
+#        "${ECHO}" "WARNING: EnforceEngineType.sh completed with errors (exit code: $?)." >&2
+#fi
+
+(
+    if ! "${enforce_engine_type_script}"
+	then
         "${ECHO}" "WARNING: EnforceEngineType.sh completed with errors (exit code: $?)." >&2
-fi
+    fi
+) &
 
 #We can gain confidence that the installtion went OK by checking for our special marker table
 if [ "$("${connect_to_my_sqldb_script}" 'show tables' "yes" "no" | "${GREP}" 'zzzz')" != "" ]

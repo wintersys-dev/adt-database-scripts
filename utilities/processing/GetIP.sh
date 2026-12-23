@@ -43,4 +43,8 @@ get_private_ip() {
 }
 
 PRIVATE_IP=$(get_private_ip)
+
+store_config_value_script="${HOME}/utilities/config/StoreConfigValue.sh"
+"${store_config_value_script}" 'MYIP' "${PRIVATE_IP}"
+
 printf '%s\n' "$PRIVATE_IP"

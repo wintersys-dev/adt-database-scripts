@@ -9,5 +9,4 @@ unzip
 s3cmd 
 python3-dateutil 
 shellcheck 
-network-manager
 

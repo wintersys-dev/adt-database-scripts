@@ -3,10 +3,13 @@
 #clamav-daemon 
 #clamav-freshclam 
 #clamdscan 
-golang-go 
+#golang-go 
 rclone 
 unzip 
 s3cmd 
 python3-dateutil 
 shellcheck 
+
+
+
 

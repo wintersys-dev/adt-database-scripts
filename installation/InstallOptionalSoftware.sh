@@ -50,4 +50,18 @@ fi
   ${HOME}/installation/InstallIPTables.sh
 #fi
 
+if [ "$("${check_build_style_script}" 'EMAILUTIL:sendemail')" = "1" ]
+then
+        "${nala_wrapper}" install -y --no-install-recommends sendemail libnet-ssleay-perl libio-socket-ssl-perl
+elif [ "$("${check_build_style_script}" 'EMAILUTIL:ssmtp')" = "1" ]
+then
+        "${nala_wrapper}" install -y --no-install-recommends ssmtp
+elif [ "$("${check_build_style_script}" 'EMAILUTIL:msmtp')" = "1" ]
+then
+        "${nala_wrapper}" install -y --no-install-recommends msmtp msmtp-mta
+elif [ "$("${check_build_style_script}" 'EMAILUTIL:mailutils')" = "1" ]
+then
+        "${nala_wrapper}" install -y --no-install-recommends mailutils
+fi
+
 ${HOME}/installation/InstallDatabase.sh

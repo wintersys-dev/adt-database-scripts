@@ -4,8 +4,8 @@
 #:              unattended-upgrades and dpkg lock protection in The Wintersys
 #:              Agile Deployment Toolkit.
 #: Author:      Peter Winter
-#: Date:        19/12/2026
-#: Version:     1.0
+#: Date:        24/12/2026
+#: Version:     1.1
 #:
 #: Usage:       ${HOME}/installation/nala_wrapper.sh <nala-args...>
 ###################################################################################
@@ -117,14 +117,24 @@ then
 	exec 8>&-
 fi
 
-# 4. Repair any interrupted dpkg state before starting
+# 4. Repair any interrupted dpkg state and suppress man-db / doc unpack overhead
 export DEBIAN_FRONTEND=noninteractive
 export NEEDRESTART_MODE=a
 export INITRD=No
 
-if [ -n "${DEBCONF_SET_SELECTIONS}" ] && command -v "${DEBCONF_SET_SELECTIONS}" >/dev/null 2>&1
+if [ ! -f /etc/dpkg/dpkg.cfg.d/01_nodoc ]
 then
-	"${PRINTF:-printf}" 'man-db man-db/auto-update boolean false\n' | "${DEBCONF_SET_SELECTIONS}" 2>/dev/null || true
+	"${MKDIR:-mkdir}" -p /etc/dpkg/dpkg.cfg.d
+	"${CAT:-cat}" > /etc/dpkg/dpkg.cfg.d/01_nodoc <<'EOF'
+path-exclude /usr/share/man/*
+path-exclude /usr/share/doc/*
+path-include /usr/share/doc/*/copyright
+EOF
+	"${RM:-rm}" -f /var/lib/man-db/auto-update
+	if [ -n "${DEBCONF_SET_SELECTIONS}" ] && command -v "${DEBCONF_SET_SELECTIONS}" >/dev/null 2>&1
+	then
+		"${PRINTF:-printf}" 'man-db man-db/auto-update boolean false\n' | "${DEBCONF_SET_SELECTIONS}" 2>/dev/null || true
+	fi
 fi
 
 run_with_eatmydata "${DPKG}" --configure -a </dev/null >/dev/null 2>&1 || true
@@ -200,5 +210,6 @@ done
 
 "${PRINTF:-printf}" "ERROR: '%s %s' failed after %s attempts.\n" "${PKG_MGR}" "$*" "${MAX_RETRIES}" >&2
 exit "${LAST_STATUS}"
+
 
 

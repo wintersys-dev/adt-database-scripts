@@ -47,6 +47,7 @@ fi
 check_build_style_script="${HOME}/utilities/config/CheckBuildStyle.sh"
 nala_wrapper="${HOME}/installation/nala_wrapper.sh"
 install_log="${HOME}/logs/installation/core_install-$("${DATE:-date}" +%Y%m%d%H%M%S).log"
+install_log_optional="${HOME}/logs/installation/optional_install-$("${DATE:-date}" +%Y%m%d%H%M%S).log"
 
 "${PRINTF:-printf}" "INSTALLING BASE SOFTWARE, status of the upgrade process is located at %s\n" "${install_log}"
 "${PRINTF:-printf}" "THIS WILL TAKE A FEW MINUTES, PLEASE WAIT\n"
@@ -67,7 +68,7 @@ fi
 "${HOME}/installation/InstallS5CMD.sh" >>"${install_log}" 2>&1
 "${HOME}/services/datastore/InitialiseDatastoreSettings.sh" >>"${install_log}" 2>&1
 "${HOME}/installation/InstallBaseSoftwarePackages.sh" >>"${install_log}" 2>&1
-"${HOME}/installation/InstallOptionalSoftware.sh" >>"${install_log}" 2>&1
+"${HOME}/installation/InstallOptionalSoftware.sh" >>"${install_log_optional}" 2>&1
 
 
 

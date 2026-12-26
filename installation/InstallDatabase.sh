@@ -1,9 +1,9 @@
 #!/bin/sh
 #: Name:        InstallDatabase.sh
-#: Purpose:     This script installs the CLI database client for our database. This
+#: Purpose:     Wintersys Agile Deployment Toolkit database installation orchestrator.
 #: Author:      Peter Winter
-#: Date:        16/12/2026
-#: Version:     1.0
+#: Date:        26/12/2026
+#: Version:     2.0
 #:
 #: Usage:       InstallDatabase.sh [options]
 #:              InstallDatabase.sh [-h|--help]
@@ -19,32 +19,85 @@
 # MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 # GNU General Public License for more details.
 # You should have received a copy of the GNU General Public License
-# along with The Agile Deployment Toolkit.  If not, see <http://gnu.org>.
+# along with The Wintersys Agile Deployment Toolkit.  If not, see <http://gnu.org>.
 ############################################################################
-set -x
-set -e
+set -eu
+
 if [ -r /home/homedir.dat ]
 then
-	HOME="$(cat /home/homedir.dat)"
+	HOME="$("${CAT:-cat}" /home/homedir.dat)"
 	[ -r "${HOME}/utilities/config/Environment.sh" ] && . "${HOME}/utilities/config/Environment.sh"
+elif [ -r /home/buildhome.dat ]
+then
+	HOME="$("${CAT:-cat}" /home/buildhome.dat)"
+	[ -r "${HOME}/utilities/config/Environment.sh" ] && . "${HOME}/utilities/config/Environment.sh"
+else
+	HOME="/root"
+fi
 
-	if [ "${1}" = "-h" ] || [ "${1}" = "--help" ]
-	then
-		"${GREP:-grep}" '^#:' "$0" | "${CUT:-cut}" -c 4-
-		exit 0
-	fi
-
+if [ "${1:-}" = "-h" ] || [ "${1:-}" = "--help" ]
+then
+	"${GREP:-grep}" '^#:' "$0" | "${CUT:-cut}" -c 4-
+	exit 0
 fi
 
 check_config_value_script="${HOME}/utilities/config/CheckConfigValue.sh"
-install_database_server_script="${HOME}/installation/InstallDatabaseServer.sh"
-install_database_client_script="${HOME}/installation/InstallDatabaseClient.sh"
+extract_config_value_script="${HOME}/utilities/config/ExtractConfigValue.sh"
+install_database_script="${HOME}/runtime/installedsoftware/InstallDatabase.sh"
 
-if [ "$("${check_config_value_script}" DATABASEINSTALLATIONTYPE:DBaaS)" != "1" ]
+run_database_installer() {
+	DB_CONF="$1"
+	[ -r "${DB_CONF}" ] || { "${PRINTF:-printf}" "ERROR: Missing database config: %s\n" "${DB_CONF}" >&2; exit 1; }
+
+	INSTALL_CMD="$("${GREP:-grep}" -v '^[[:space:]]*#' "${DB_CONF}" | "${GREP:-grep}" -v '^[[:space:]]*$' | "${HEAD:-head}" -n 1)"
+	[ -n "${INSTALL_CMD}" ] || { "${PRINTF:-printf}" "ERROR: No active command found in %s\n" "${DB_CONF}" >&2; exit 1; }
+
+	EXPANDED_CMD="$("${PRINTF:-printf}" '%s' "${INSTALL_CMD}" | "${SED:-sed}" "s|\${HOME}|${HOME}|g; s|\$HOME|${HOME}|g")"
+
+	DB_PORT="$("${extract_config_value_script}" 'DBPORT' 2>/dev/null || true)"
+	DB_BIND_ADDRESS="$("${extract_config_value_script}" 'DBPRIVATEIP' 2>/dev/null || true)"
+	DB_VERSION="$("${extract_config_value_script}" 'DBVERSION' 2>/dev/null || true)"
+
+	EXTRA_ARGS=""
+	if [ -n "${DB_VERSION}" ]; then
+		case " ${EXPANDED_CMD} " in
+			*" --version "*) ;;
+			*) EXTRA_ARGS="${EXTRA_ARGS} --version ${DB_VERSION}" ;;
+		esac
+	fi
+	if [ -n "${DB_PORT}" ]; then
+		case " ${EXPANDED_CMD} " in
+			*" --port "*) ;;
+			*) EXTRA_ARGS="${EXTRA_ARGS} --port ${DB_PORT}" ;;
+		esac
+	fi
+	if [ -n "${DB_BIND_ADDRESS}" ]; then
+		case " ${EXPANDED_CMD} " in
+			*" --bind-address "*) ;;
+			*) EXTRA_ARGS="${EXTRA_ARGS} --bind-address ${DB_BIND_ADDRESS}" ;;
+		esac
+	fi
+
+	# shellcheck disable=SC2086
+	${EXPANDED_CMD} ${EXTRA_ARGS}
+}
+
+if [ "$("${check_config_value_script}" DATABASEINSTALLATIONTYPE:DBaaS)" = "1" ]
 then
-	"${install_database_server_script}"
+	"${PRINTF:-printf}" "Using external DBaaS; skipping local database server installation.\n"
+elif [ "$("${check_config_value_script}" DATABASEENGINE:MARIADB)" = "1" ]
+then
+	run_database_installer "${HOME}/installation/mariadb/database.conf"
+elif [ "$("${check_config_value_script}" DATABASEENGINE:MYSQL)" = "1" ]
+then
+	run_database_installer "${HOME}/installation/mysql/database.conf"
+elif [ "$("${check_config_value_script}" DATABASEENGINE:POSTGRES)" = "1" ]
+then
+	run_database_installer "${HOME}/installation/postgresql/database.conf"
 else
-	"${install_database_client_script}"
+	"${PRINTF:-printf}" "No self-managed database engine selected; skipping local database installation.\n"
 fi
 
-"${TOUCH}" ${HOME}/runtime/DATABASE_SYSTEM_INSTALLED
+"${MKDIR:-mkdir}" -p "$("${DIRNAME:-dirname}" "${install_database_script}")"
+"${TOUCH:-touch}" "${install_database_script}"
+

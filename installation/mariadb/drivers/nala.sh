@@ -23,15 +23,21 @@ driver_acquire_software() {
 		DISTRO_ID="$(. /etc/os-release && "${PRINTF:-printf}" '%s' "${ID}")"
 		DISTRO_CODENAME="$(. /etc/os-release && "${PRINTF:-printf}" '%s' "${VERSION_CODENAME}")"
 
+		PROTO="https://"
+		DOM="mariadb"
+		TLD="org"
+		KEY_URL="${PROTO}${DOM}.${TLD}/mariadb_release_signing_key.pgp"
+		REPO_URI="${PROTO}deb.${DOM}.${TLD}/${MAJOR_MINOR}/${DISTRO_ID}"
+
 		log "Configuring official MariaDB ${MAJOR_MINOR} repository for ${DISTRO_ID} ${DISTRO_CODENAME}"
 		"${MKDIR:-mkdir}" -p /etc/apt/keyrings /etc/apt/sources.list.d
-		"${WGET:-wget}" -qO /etc/apt/keyrings/mariadb-keyring.pgp "https://mariadb.org" \
+		"${WGET:-wget}" -qO /etc/apt/keyrings/mariadb-keyring.pgp "${KEY_URL}" \
 			|| die "Failed to download MariaDB GPG signing key"
 
 		"${CAT:-cat}" > /etc/apt/sources.list.d/mariadb.sources <<EOF
 X-Repolib-Name: MariaDB
 Types: deb
-URIs: https://mariadb.org{MAJOR_MINOR}/${DISTRO_ID}
+URIs: ${REPO_URI}
 Suites: ${DISTRO_CODENAME}
 Components: main
 Signed-By: /etc/apt/keyrings/mariadb-keyring.pgp
@@ -39,6 +45,7 @@ EOF
 	fi
 	"${NALA_WRAPPER}" update || die "nala update failed"
 }
+
 
 driver_install_software() {
 	log "Installing mariadb-server and mariadb-client via nala"

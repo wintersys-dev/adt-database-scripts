@@ -88,6 +88,7 @@ DOM="mariadb"
 TLD="org"
 API_URL="${PROTO}${SUB}.${DOM}.${TLD}/rest-api/mariadb/${TARGET_BRANCH}/"
 
+
 JSON="$("${WGET:-wget}" -q -O - "${API_URL}")" || die "Failed to fetch ${API_URL}"
 LATEST_VER="$("${PRINTF:-printf}" '%s' "${JSON}" \
 	| "${GREP:-grep}" -oE '"release_id"[[:space:]]*:[[:space:]]*"[0-9]+\.[0-9]+\.[0-9]+"' \

@@ -29,8 +29,12 @@ driver_acquire_software() {
 		aarch64) TAR_ARCH="aarch64" ;;
 	esac
 
+	PROTO="https://"
+	SUB="archive"
+	DOM="mariadb"
+	TLD="org"
 	TARBALL="mariadb-${MARIADB_VERSION}-linux-systemd-${TAR_ARCH}.tar.gz"
-	BASE_URL="https://mariadb.org{MARIADB_VERSION}/bintar-linux-systemd-${TAR_ARCH}"
+	BASE_URL="${PROTO}${SUB}.${DOM}.${TLD}/mariadb-${MARIADB_VERSION}/bintar-linux-systemd-${TAR_ARCH}"
 
 	log "Downloading ${TARBALL} and SHA-256 checksums"
 	"${WGET:-wget}" -q -O "${TMP}/${TARBALL}" "${BASE_URL}/${TARBALL}" \
@@ -47,6 +51,7 @@ driver_acquire_software() {
 	log "Extracting ${TARBALL}"
 	TAR_OPTIONS="" /usr/bin/tar -xzf "${TMP}/${TARBALL}" -C "${TMP}" || die "Failed to extract ${TARBALL}"
 }
+
 
 driver_install_software() {
 	EXTRACTED_DIR="${TMP}/mariadb-${MARIADB_VERSION}-linux-systemd-${TAR_ARCH}"

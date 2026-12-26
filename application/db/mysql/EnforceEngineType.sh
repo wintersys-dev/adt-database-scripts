@@ -1,9 +1,9 @@
 #!/bin/sh
 #: Name:        EnforceEngineType.sh
-#: Purpose:     This will insure that the INNODB database is set for MySQL
+#: Purpose:     This will set the engine type to INNODB for all tables in the mysql database
 #: Author:      Peter Winter
-#: Date:        16/12/2026
-#: Version:     1.0
+#: Date:        26/12/2026
+#: Version:     1.2
 #:
 #: Usage:       EnforceEngineType.sh [options]
 #:              EnforceEngineType.sh [-h|--help]
@@ -19,33 +19,48 @@
 # MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 # GNU General Public License for more details.
 # You should have received a copy of the GNU General Public License
-# along with The Agile Deployment Toolkit.  If not, see <http://gnu.org>.
+# along with The Wintersys Agile Deployment Toolkit.  If not, see <http://gnu.org>.
 ############################################################################
-set -e
+set -eu
 
-HOME="$(cat /home/homedir.dat)"
-[ -r "${HOME}/utilities/config/Environment.sh" ] && . "${HOME}/utilities/config/Environment.sh"
+if [ -r /home/homedir.dat ]
+then
+	HOME="$("${CAT:-cat}" /home/homedir.dat)"
+	[ -r "${HOME}/utilities/config/Environment.sh" ] && . "${HOME}/utilities/config/Environment.sh"
+elif [ -r /home/buildhome.dat ]
+then
+	HOME="$("${CAT:-cat}" /home/buildhome.dat)"
+	[ -r "${HOME}/utilities/config/Environment.sh" ] && . "${HOME}/utilities/config/Environment.sh"
+else
+	HOME="/root"
+fi
 
 if [ "${1:-}" = "-h" ] || [ "${1:-}" = "--help" ]
 then
-        "${GREP:-grep}" '^#:' "$0" | "${CUT:-cut}" -c 4-
-        exit 0
+	"${GREP:-grep}" '^#:' "$0" | "${CUT:-cut}" -c 4-
+	exit 0
 fi
 
 connect_to_my_sqldb_script="${HOME}/utilities/remote/ConnectToMySQLDB.sh"
 
-# Make absolutely certain we are all on INNODB (relaxing strict zero-date sql_mode for legacy tables)
-tables="$("${connect_to_my_sqldb_script}" "show tables" "yes" "no")"
+tables="$("${connect_to_my_sqldb_script}" "SHOW TABLES" "yes" "no")"
 
 for table in ${tables}
 do
-        # 1. Try converting directly with session primary-key requirement and strict sql_mode relaxed
-        if ! "${connect_to_my_sqldb_script}" "SET SESSION sql_mode=''; SET SESSION sql_require_primary_key=0; ALTER TABLE \`${table}\` ENGINE = INNODB;" "no" "no" 2>/dev/null
-        then
-                # 2. Fallback for DBaaS users without SESSION_VARIABLES_ADMIN: add a surrogate primary key and retry
-                if ! "${connect_to_my_sqldb_script}" "SET SESSION sql_mode=''; ALTER TABLE \`${table}\` ADD COLUMN \`adt_pk_id\` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY FIRST, ENGINE = INNODB;" "no" "no"
-                then
-                        "${ECHO}" "WARNING: Failed to convert table '${table}' to INNODB (skipping)" >&2
-                fi
-        fi
+	sql_query="$("${PRINTF:-printf}" 'ALTER TABLE `%s` ENGINE = INNODB;' "${table}")"
+	if ! "${connect_to_my_sqldb_script}" "${sql_query}" no no 2>/dev/null
+	then
+		auto_col="$("${connect_to_my_sqldb_script}" "SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = '${table}' AND EXTRA LIKE '%auto_increment%' LIMIT 1;" "yes" "no" 2>/dev/null || true)"
+		if [ -n "${auto_col}" ]
+		then
+			sql_query="$("${PRINTF:-printf}" 'ALTER TABLE `%s` ADD PRIMARY KEY (`%s`), ENGINE = INNODB;' "${table}" "${auto_col}")"
+		else
+			sql_query="$("${PRINTF:-printf}" 'ALTER TABLE `%s` ADD COLUMN `adt_pk_id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY FIRST, ENGINE = INNODB;' "${table}")"
+		fi
+		if ! "${connect_to_my_sqldb_script}" "${sql_query}" no no
+		then
+			"${PRINTF:-printf}" "WARNING: Failed to convert table '%s' to INNODB (skipping)\n" "${table}" >&2
+		fi
+	fi
 done
+

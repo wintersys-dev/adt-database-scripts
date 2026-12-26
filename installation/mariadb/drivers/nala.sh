@@ -35,6 +35,10 @@ driver_acquire_software() {
 		KEY_URL="${PROTO}${DOM}.${TLD}/mariadb_release_signing_key.pgp"
 		REPO_URI="${PROTO}deb.${DOM}.${TLD}/${MAJOR_MINOR}/${DISTRO_ID}"
 
+		if ! "${WGET:-wget}" -q --spider "${REPO_URI}/dists/${DISTRO_CODENAME}/Release"; then
+			die "MariaDB ${MAJOR_MINOR} does not publish an upstream APT repo for ${DISTRO_ID} ${DISTRO_CODENAME} (use --version auto or a supported branch like 11.8)"
+		fi
+
 		log "Configuring official MariaDB ${MAJOR_MINOR} repository for ${DISTRO_ID} ${DISTRO_CODENAME}"
 		"${MKDIR:-mkdir}" -p /etc/apt/keyrings /etc/apt/sources.list.d
 		"${WGET:-wget}" -qO /etc/apt/keyrings/mariadb-keyring.pgp "${KEY_URL}" \
@@ -51,6 +55,7 @@ EOF
 	fi
 	"${NALA_WRAPPER}" update || die "nala update failed"
 }
+
 
 driver_install_software() {
 	if [ "${CLIENT_ONLY}" -eq 1 ]; then

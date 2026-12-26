@@ -1,9 +1,9 @@
 #!/bin/sh
 #: Name:        InstallMariaDB.sh
-#: Purpose:     Modular MariaDB Server pluggable installer orchestrator (nala + tarball + source)
+#: Purpose:     Modular MariaDB Server/Client pluggable installer orchestrator (nala + tarball + source)
 #: Author:      Peter Winter
 #: Date:        26/12/2026
-#: Version:     2.0
+#: Version:     2.1
 set -eu
 umask 022
 
@@ -46,6 +46,7 @@ MARIADB_GROUP="mysql"
 SERVER_ID=1
 ROOT_PASSWORD=""
 BUILD_ONLY=0
+CLIENT_ONLY=0
 
 UNIT="/etc/systemd/system/mariadb.service"
 TMP="/var/tmp/mariadb-install-$$"
@@ -70,12 +71,13 @@ usage() {
 Usage: $0 [--driver nala|tarball|source] [OPTIONS]
   --driver DRIVER         nala, tarball, or source (default: nala)
   --manifest PATH         Manifest file (default: manifests/default.manifest)
-  --version VERSION       auto (nala) or X.Y.Z (e.g. 11.4.4 / 11.8.1)
+  --version VERSION       auto (nala) or X.Y.Z (e.g. 11.4.14 / 11.8.10)
   --port PORT             TCP port (default: 3306)
   --bind-address IP       Bind address (default: 0.0.0.0)
   --datadir PATH          Data directory (default: /var/lib/mysql)
   --server-id ID          Replication server-id (default: 1)
   --root-password PASS    Optional initial root password (unix_socket enabled by default)
+  --client-only           Install MariaDB client utilities only (skip server daemon)
   --build-only            Compile/stage binary release only (for upgrades)
   -h, --help              Show help
 EOF
@@ -125,6 +127,7 @@ validate_arguments() {
 			--datadir)       [ "$#" -ge 2 ] || die "Missing datadir"; DATADIR="$2"; shift 2 ;;
 			--server-id)     [ "$#" -ge 2 ] || die "Missing server-id"; SERVER_ID="$2"; shift 2 ;;
 			--root-password) [ "$#" -ge 2 ] || die "Missing root-password"; ROOT_PASSWORD="$2"; shift 2 ;;
+			--client-only)   CLIENT_ONLY=1; shift 1 ;;
 			--build-only)    BUILD_ONLY=1; shift 1 ;;
 			-h|--help)       usage; exit 0 ;;
 			*)               usage >&2; die "Unknown argument: $1" ;;
@@ -132,12 +135,11 @@ validate_arguments() {
 	done
 
 	case "${DRIVER}" in *[!a-zA-Z0-9_-]*|"") die "Invalid driver: ${DRIVER}" ;; esac
-	[ -r "${TEMPLATE_DIR}/my.cnf.tpl" ] || die "Missing template: ${TEMPLATE_DIR}/my.cnf.tpl"
+	[ "${CLIENT_ONLY}" -eq 1 ] || [ -r "${TEMPLATE_DIR}/my.cnf.tpl" ] || die "Missing template: ${TEMPLATE_DIR}/my.cnf.tpl"
 	case "${MARIADB_PORT}" in ""|*[!0-9]*|0*) die "Invalid port: ${MARIADB_PORT}" ;; esac
 	[ "${#MARIADB_PORT}" -gt 5 ] || [ "${MARIADB_PORT}" -gt 65535 ] && die "Port out of range"
 	case "${SERVER_ID}" in ""|*[!0-9]*|0) die "Invalid server-id: ${SERVER_ID}" ;; esac
 }
-
 check_environment() {
 	[ "$("${ID:-id}" -u)" -eq 0 ] || die "Run as root."
 	ARCH="$("${UNAME}" -m)"
@@ -149,8 +151,8 @@ check_environment() {
 }
 
 check_existing_installation() {
-	log "Checking existing installations (mariadb, driver: ${DRIVER})"
-	if [ "${BUILD_ONLY}" -eq 0 ]; then
+	log "Checking existing installations (mariadb, driver: ${DRIVER}, client-only: ${CLIENT_ONLY})"
+	if [ "${BUILD_ONLY}" -eq 0 ] && [ "${CLIENT_ONLY}" -eq 0 ]; then
 		[ -x "${RUN_SERVICE_COMMAND}" ] || die "Missing service helper: ${RUN_SERVICE_COMMAND}"
 		[ ! -x "${MARIADB_BIN}" ] || die "MariaDB is already installed at ${MARIADB_BIN}."
 	fi
@@ -176,9 +178,11 @@ check_dependencies() {
 
 prepare_environment() {
 	"${MKDIR:-mkdir}" -p "${TMP}" && "${CHMOD:-chmod}" 700 "${TMP}"
-	"${GETENT}" group "${MARIADB_GROUP}" >/dev/null 2>&1 || "${GROUPADD}" --system "${MARIADB_GROUP}"
-	"${ID:-id}" "${MARIADB_USER}" >/dev/null 2>&1 || "${USERADD}" --system --gid "${MARIADB_GROUP}" --home-dir "${DATADIR}" --shell /usr/sbin/nologin "${MARIADB_USER}"
-	"${MKDIR:-mkdir}" -p "${DATADIR}" /etc/mysql /etc/mysql/mariadb.conf.d /var/log/mysql /run/mysqld
+	if [ "${CLIENT_ONLY}" -eq 0 ]; then
+		"${GETENT}" group "${MARIADB_GROUP}" >/dev/null 2>&1 || "${GROUPADD}" --system "${MARIADB_GROUP}"
+		"${ID:-id}" "${MARIADB_USER}" >/dev/null 2>&1 || "${USERADD}" --system --gid "${MARIADB_GROUP}" --home-dir "${DATADIR}" --shell /usr/sbin/nologin "${MARIADB_USER}"
+		"${MKDIR:-mkdir}" -p "${DATADIR}" /etc/mysql /etc/mysql/mariadb.conf.d /var/log/mysql /run/mysqld
+	fi
 }
 
 resolve_auto_sizing() {
@@ -310,6 +314,10 @@ trap 'exit 1' HUP INT TERM
 
 validate_arguments "$@"; check_environment; check_existing_installation; check_dependencies
 prepare_environment; driver_acquire_software; driver_install_software
-[ "${BUILD_ONLY}" -eq 1 ] && exit 0
+if [ "${BUILD_ONLY}" -eq 1 ] || [ "${CLIENT_ONLY}" -eq 1 ]; then
+	/usr/bin/mariadb --version
+	exit 0
+fi
 configure_software; apply_permissions; register_services; activate_services; verify_installation
+
 

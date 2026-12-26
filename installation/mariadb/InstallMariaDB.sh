@@ -1,51 +1,25 @@
 #!/bin/sh
 #: Name:        InstallMariaDB.sh
-#: Purpose:     Modular MariaDB pluggable installer orchestrator for The Wintersys
-#:              Agile Deployment Toolkit.
+#: Purpose:     Modular MariaDB Server pluggable installer orchestrator (nala + tarball + source)
 #: Author:      Peter Winter
-#: Date:        19/12/2026
-#: Version:     1.0
-#:
-#: Usage:       InstallMariaDB.sh [--driver tarball|nala|source] [--version VERSION] [OPTIONS]
-###################################################################################
-# License Agreement:
-# This file is part of The Wintersys Agile Deployment Toolkit.
-# The Agile Deployment Toolkit is free software: you can redistribute it and/or modify
-# it under the terms of the GNU General Public License as published by
-# the Free Software Foundation, either version 3 of the License, or
-# (at your option) any later version.
-# The Agile Deployment Toolkit is distributed in the hope that it will be useful,
-# but WITHOUT ANY WARRANTY; without even the implied warranty of
-# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-# GNU General Public License for more details.
-# You should have received a copy of the GNU General Public License
-# along with The Agile Deployment Toolkit.  If not, see <http://gnu.org>.
-###################################################################################
+#: Date:        26/12/2026
+#: Version:     2.0
 set -eu
 umask 022
 
-if [ -r /home/homedir.dat ]
-then
-        HOME="$("${CAT:-cat}" /home/homedir.dat)"
-        if [ -r "${HOME}/utilities/config/Environment.sh" ]
-        then
-                . "${HOME}/utilities/config/Environment.sh"
-        fi
-elif [ -r /home/buildhome.dat ]
-then
-        HOME="$("${CAT:-cat}" /home/buildhome.dat)"
-        if [ -r "${HOME}/utilities/config/Environment.sh" ]
-        then
-                . "${HOME}/utilities/config/Environment.sh"
-        fi
+if [ -r /home/homedir.dat ]; then
+	HOME="$("${CAT:-cat}" /home/homedir.dat)"
+	[ -r "${HOME}/utilities/config/Environment.sh" ] && . "${HOME}/utilities/config/Environment.sh"
+elif [ -r /home/buildhome.dat ]; then
+	HOME="$("${CAT:-cat}" /home/buildhome.dat)"
+	[ -r "${HOME}/utilities/config/Environment.sh" ] && . "${HOME}/utilities/config/Environment.sh"
 else
-        HOME="/root"
+	HOME="/root"
 fi
 
-if [ "${1:-}" = "-h" ] || [ "${1:-}" = "--help" ]
-then
-        "${GREP:-grep}" '^#:' "$0" | "${CUT:-cut}" -c 4-
-        exit 0
+if [ "${1:-}" = "-h" ] || [ "${1:-}" = "--help" ]; then
+	"${GREP:-grep}" '^#:' "$0" | "${CUT:-cut}" -c 4-
+	exit 0
 fi
 
 UNAME="${UNAME:-$(command -v uname 2>/dev/null || "${PRINTF:-printf}" '/bin/uname')}"
@@ -53,361 +27,289 @@ GETENT="${GETENT:-$(command -v getent 2>/dev/null || "${PRINTF:-printf}" '/usr/b
 GROUPADD="${GROUPADD:-$(command -v groupadd 2>/dev/null || "${PRINTF:-printf}" '/usr/sbin/groupadd')}"
 USERADD="${USERADD:-$(command -v useradd 2>/dev/null || "${PRINTF:-printf}" '/usr/sbin/useradd')}"
 JOURNALCTL="${JOURNALCTL:-$(command -v journalctl 2>/dev/null || "${PRINTF:-printf}" '/usr/bin/journalctl')}"
+NPROC="${NPROC:-$(command -v nproc 2>/dev/null || "${PRINTF:-printf}" '/usr/bin/nproc')}"
+RUN_SERVICE_COMMAND="${RUN_SERVICE_COMMAND:-${HOME}/utilities/processing/RunServiceCommand.sh}"
+
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+DRIVER_DIR="${DRIVER_DIR:-${SCRIPT_DIR}/drivers}"
+TEMPLATE_DIR="${TEMPLATE_DIR:-${SCRIPT_DIR}/templates}"
+MANIFEST_DIR="${MANIFEST_DIR:-${SCRIPT_DIR}/manifests}"
 
 DRIVER="nala"
-MARIADB_VERSION=""
-MARIADB_PORT="3306"
-BIND_ADDRESS="127.0.0.1"
-CLIENT_ONLY=0
-
-DRIVER_DIR="${DRIVER_DIR:-${HOME}/installation/mariadb/drivers}"
-
+MANIFEST_FILE="${MANIFEST_DIR}/default.manifest"
+MARIADB_VERSION="auto"
+MARIADB_PORT=3306
+MARIADB_BIND_ADDRESS="0.0.0.0"
 DATADIR="/var/lib/mysql"
-LOGDIR="/var/log/mysql"
-CONFIGDIR="/etc/mysql"
-CONFIG_FILE="${CONFIGDIR}/my.cnf"
+MARIADB_USER="mysql"
+MARIADB_GROUP="mysql"
+SERVER_ID=1
+ROOT_PASSWORD=""
+BUILD_ONLY=0
+
 UNIT="/etc/systemd/system/mariadb.service"
 TMP="/var/tmp/mariadb-install-$$"
-
 ARCH=""
-MARIADB_BIN="${MARIADB:-/usr/bin/mariadb}"
-MARIADBD_BIN="/usr/sbin/mariadbd"
-MARIADB_ADMIN_BIN="/usr/bin/mariadb-admin"
+BASEDIR="/usr"
+MARIADB_BIN="/usr/sbin/mariadbd"
+CONFIG_FILE="/etc/mysql/my.cnf"
+
+TOTAL_MB=1024
+CPU_CORES=1
+INNODB_BUFFER_POOL_MB=384
+INNODB_LOG_FILE_MB=96
+MAX_CONNECTIONS=100
+THREAD_CACHE_SIZE=16
+TABLE_OPEN_CACHE=1024
+TABLE_DEFINITION_CACHE=1024
+OPEN_FILES_LIMIT=4096
+TMP_TABLE_MB=32
 
 usage() {
-        "${CAT:-cat}" <<EOF
-Usage: $0 [--driver tarball|nala|source] [--version VERSION] [OPTIONS]
-
-Optional:
-  --driver DRIVER         Installation backend: tarball, nala, source (default: nala)
-  --version VERSION       MariaDB version (required for tarball/source, optional for nala)
-  --port PORT             MariaDB port (default: 3306)
-  --bind-address ADDRESS  Bind address (default: 127.0.0.1)
-  --client-only           Install MariaDB client binaries only (no server/daemon)
+	"${CAT:-cat}" <<EOF
+Usage: $0 [--driver nala|tarball|source] [OPTIONS]
+  --driver DRIVER         nala, tarball, or source (default: nala)
+  --manifest PATH         Manifest file (default: manifests/default.manifest)
+  --version VERSION       auto (nala) or X.Y.Z (e.g. 11.4.4 / 11.8.1)
+  --port PORT             TCP port (default: 3306)
+  --bind-address IP       Bind address (default: 0.0.0.0)
+  --datadir PATH          Data directory (default: /var/lib/mysql)
+  --server-id ID          Replication server-id (default: 1)
+  --root-password PASS    Optional initial root password (unix_socket enabled by default)
+  --build-only            Compile/stage binary release only (for upgrades)
   -h, --help              Show help
 EOF
 }
 
-die() {
-        "${PRINTF:-printf}" "ERROR: %s\n" "$*" >&2
-        exit 1
-}
+die() { "${PRINTF:-printf}" "ERROR: %s\n" "$*" >&2; exit 1; }
+log() { "${PRINTF:-printf}" "\n==> %s\n" "$*"; }
+cleanup() { [ -n "${TMP:-}" ] && [ -d "${TMP}" ] && "${RM:-rm}" -rf "${TMP}"; }
 
-log() {
-        "${PRINTF:-printf}" "\n==> %s\n" "$*"
-}
-
-cleanup() {
-        if [ -n "${TMP:-}" ] && [ -d "${TMP}" ]
-        then
-                "${RM:-rm}" -rf "${TMP}"
-        fi
+load_manifest_defaults() {
+	[ -r "${MANIFEST_FILE}" ] || return 0
+	while IFS= read -r LINE || [ -n "${LINE}" ]; do
+		case "${LINE}" in ""|\#*) continue ;; esac
+		KEY="${LINE%%=*}"
+		VAL="${LINE#*=}"
+		case "${KEY}" in
+			MARIADB_VERSION)      MARIADB_VERSION="${VAL}" ;;
+			MARIADB_PORT)         MARIADB_PORT="${VAL}" ;;
+			MARIADB_BIND_ADDRESS) MARIADB_BIND_ADDRESS="${VAL}" ;;
+			MARIADB_DATADIR)      DATADIR="${VAL}" ;;
+			MARIADB_USER)         MARIADB_USER="${VAL}" ;;
+			MARIADB_GROUP)        MARIADB_GROUP="${VAL}" ;;
+			MARIADB_SERVER_ID)    SERVER_ID="${VAL}" ;;
+		esac
+	done < "${MANIFEST_FILE}"
 }
 
 validate_arguments() {
-        while [ "$#" -gt 0 ]
-        do
-                case "$1" in
-                        --driver)
-                                [ "$#" -ge 2 ] || die "Missing driver argument."
-                                DRIVER="$2"
-                                shift 2
-                                ;;
-                        --version)
-                                [ "$#" -ge 2 ] || die "Missing version argument."
-                                MARIADB_VERSION="$2"
-                                shift 2
-                                ;;
-                        --port)
-                                [ "$#" -ge 2 ] || die "Missing port argument."
-                                MARIADB_PORT="$2"
-                                shift 2
-                                ;;
-                        --bind-address)
-                                [ "$#" -ge 2 ] || die "Missing bind-address argument."
-                                BIND_ADDRESS="$2"
-                                shift 2
-                                ;;
-                        --client-only)
-                                CLIENT_ONLY=1
-                                shift
-                                ;;
-                        -h|--help)
-                                usage
-                                exit 0
-                                ;;
-                        *)
-                                usage >&2
-                                die "Unknown argument: $1"
-                                ;;
-                esac
-        done
+	for ARG in "$@"; do
+		case "${ARG}" in --manifest=*) MANIFEST_FILE="${ARG#--manifest=}" ;; esac
+	done
+	PREV=""
+	for ARG in "$@"; do
+		[ "${PREV}" = "--manifest" ] && MANIFEST_FILE="${ARG}"
+		PREV="${ARG}"
+	done
 
-        case "${DRIVER}" in
-                tarball|nala|source)
-                        ;;
-                *)
-                        die "Unsupported driver: ${DRIVER} (expected: tarball, nala, source)"
-                        ;;
-        esac
+	load_manifest_defaults
 
-        if [ -n "${MARIADB_VERSION}" ]
-        then
-                case "${MARIADB_VERSION}" in
-                        *[!0-9.]*|.*|*.|*..*)
-                                die "Invalid MariaDB version: ${MARIADB_VERSION}"
-                                ;;
-                esac
-        fi
+	while [ "$#" -gt 0 ]; do
+		case "$1" in
+			--driver)        [ "$#" -ge 2 ] || die "Missing driver"; DRIVER="$2"; shift 2 ;;
+			--manifest)      [ "$#" -ge 2 ] || die "Missing manifest"; MANIFEST_FILE="$2"; shift 2 ;;
+			--version)       [ "$#" -ge 2 ] || die "Missing version"; MARIADB_VERSION="$2"; shift 2 ;;
+			--port)          [ "$#" -ge 2 ] || die "Missing port"; MARIADB_PORT="$2"; shift 2 ;;
+			--bind-address)  [ "$#" -ge 2 ] || die "Missing bind-address"; MARIADB_BIND_ADDRESS="$2"; shift 2 ;;
+			--datadir)       [ "$#" -ge 2 ] || die "Missing datadir"; DATADIR="$2"; shift 2 ;;
+			--server-id)     [ "$#" -ge 2 ] || die "Missing server-id"; SERVER_ID="$2"; shift 2 ;;
+			--root-password) [ "$#" -ge 2 ] || die "Missing root-password"; ROOT_PASSWORD="$2"; shift 2 ;;
+			--build-only)    BUILD_ONLY=1; shift 1 ;;
+			-h|--help)       usage; exit 0 ;;
+			*)               usage >&2; die "Unknown argument: $1" ;;
+		esac
+	done
 
-        case "${MARIADB_PORT}" in
-                ""|*[!0-9]*|0*)
-                        die "Invalid port: ${MARIADB_PORT}"
-                        ;;
-        esac
-        if [ "${#MARIADB_PORT}" -gt 5 ] || [ "${MARIADB_PORT}" -gt 65535 ]
-        then
-                die "Port must be between 1 and 65535."
-        fi
-
-        case "${BIND_ADDRESS}" in
-                ""|*[!0123456789abcdefABCDEF:.]*)
-                        die "Invalid bind address: ${BIND_ADDRESS}"
-                        ;;
-        esac
+	case "${DRIVER}" in *[!a-zA-Z0-9_-]*|"") die "Invalid driver: ${DRIVER}" ;; esac
+	[ -r "${TEMPLATE_DIR}/my.cnf.tpl" ] || die "Missing template: ${TEMPLATE_DIR}/my.cnf.tpl"
+	case "${MARIADB_PORT}" in ""|*[!0-9]*|0*) die "Invalid port: ${MARIADB_PORT}" ;; esac
+	[ "${#MARIADB_PORT}" -gt 5 ] || [ "${MARIADB_PORT}" -gt 65535 ] && die "Port out of range"
+	case "${SERVER_ID}" in ""|*[!0-9]*|0) die "Invalid server-id: ${SERVER_ID}" ;; esac
 }
+
 check_environment() {
-        [ "$("${ID:-id}" -u)" -eq 0 ] || die "Run as root."
+	[ "$("${ID:-id}" -u)" -eq 0 ] || die "Run as root."
+	ARCH="$("${UNAME}" -m)"
+	case "${ARCH}" in x86_64|aarch64) ;; *) die "Unsupported architecture: ${ARCH}" ;; esac
 
-        ARCH="$("${UNAME}" -m)"
-        case "${ARCH}" in
-                x86_64|aarch64)
-                        ;;
-                *)
-                        die "Unsupported architecture: ${ARCH}"
-                        ;;
-        esac
-
-        DRIVER_FILE="${DRIVER_DIR}/${DRIVER}.sh"
-        [ -r "${DRIVER_FILE}" ] || die "Driver file not found: ${DRIVER_FILE}"
-
-        REQUIRED_PACKAGES="$(
-                "${GREP:-grep}" '^#: Requires:' "${DRIVER_FILE}" 2>/dev/null \
-                        | "${SED:-sed}" -e 's/^#: Requires:[[:space:]]*//' \
-                        | "${TR:-tr}" '\n' ' ' \
-                        || true
-        )"
-
-        if [ -n "${REQUIRED_PACKAGES}" ]
-        then
-                NALA_WRAPPER="${NALA_WRAPPER:-${HOME}/installation/nala_wrapper.sh}"
-                [ -x "${NALA_WRAPPER}" ] || die "Missing or non-executable nala_wrapper.sh: ${NALA_WRAPPER}"
-                log "Installing driver prerequisites: ${REQUIRED_PACKAGES}"
-                "${NALA_WRAPPER}" install -y ${REQUIRED_PACKAGES} || die "Failed to install driver prerequisites"
-        fi
-
-        . "${DRIVER_FILE}"
-}
-
-check_dependencies() {
-        set -- "${GREP:-grep}" "${AWK:-awk}" "${FIND:-find}" "${MKDIR:-mkdir}" "${CHOWN:-chown}" "${CHMOD:-chmod}" "${LN:-ln}" "${RM:-rm}"
-        if [ "${CLIENT_ONLY}" -eq 0 ]
-        then
-                set -- "$@" "${SYSTEMCTL:-systemctl}" "${GETENT}" "${ID:-id}" "${GROUPADD}" "${USERADD}" "${JOURNALCTL}"
-        fi
-
-        for CMD in "$@"
-        do
-                command -v "${CMD}" >/dev/null 2>&1 || die "Missing dependency: ${CMD}"
-        done
-
-        driver_check_dependencies
+	DRIVER_FILE="${DRIVER_DIR}/${DRIVER}.sh"
+	[ -r "${DRIVER_FILE}" ] || die "Driver file not found: ${DRIVER_FILE}"
+	. "${DRIVER_FILE}"
 }
 
 check_existing_installation() {
-        log "Checking for existing installations (driver: ${DRIVER})"
+	log "Checking existing installations (mariadb, driver: ${DRIVER})"
+	if [ "${BUILD_ONLY}" -eq 0 ]; then
+		[ -x "${RUN_SERVICE_COMMAND}" ] || die "Missing service helper: ${RUN_SERVICE_COMMAND}"
+		[ ! -x "${MARIADB_BIN}" ] || die "MariaDB is already installed at ${MARIADB_BIN}."
+	fi
+	driver_check_existing
+}
 
-        if [ "${CLIENT_ONLY}" -eq 0 ]
-        then
-                if "${SYSTEMCTL:-systemctl}" is-active --quiet mariadb.service 2>/dev/null
-                then
-                        die "MariaDB service is already running."
-                fi
-                if [ -d "${DATADIR}" ]
-                then
-                        if [ -n "$("${FIND:-find}" "${DATADIR}" -mindepth 1 -maxdepth 1 -print -quit)" ]
-                        then
-                                die "Database directory is not empty: ${DATADIR}"
-                        fi
-                fi
-        fi
+check_dependencies() {
+	REQUIRED_PACKAGES="$("${GREP:-grep}" '^#: Requires:' "${DRIVER_FILE}" 2>/dev/null | "${SED:-sed}" -e 's/^#: Requires:[[:space:]]*//' | "${TR:-tr}" '\n' ' ' || true)"
+	if [ -n "${REQUIRED_PACKAGES}" ]; then
+		NALA_WRAPPER="${NALA_WRAPPER:-${HOME}/installation/nala_wrapper.sh}"
+		[ -x "${NALA_WRAPPER}" ] || die "Missing nala_wrapper.sh: ${NALA_WRAPPER}"
+		log "Installing prerequisites: ${REQUIRED_PACKAGES}"
+		"${NALA_WRAPPER}" install -y ${REQUIRED_PACKAGES} || die "Prerequisite install failed"
+	fi
 
-        [ ! -f "${CONFIG_FILE}" ] || [ -L "${CONFIG_FILE}" ] || die "Existing provisioning configuration: ${CONFIG_FILE}"
-        driver_check_existing
+	for CMD in "${GREP:-grep}" "${AWK:-awk}" "${SED:-sed}" "${SYSTEMCTL:-systemctl}" "${GETENT}" "${ID:-id}" "${GROUPADD}" "${USERADD}" "${MKDIR:-mkdir}" "${CHOWN:-chown}" "${CHMOD:-chmod}" "${LN:-ln}" "${RM:-rm}" "${WGET:-wget}" "${JOURNALCTL}" "${NPROC}"
+	do
+		command -v "${CMD}" >/dev/null 2>&1 || die "Missing dependency: ${CMD}"
+	done
+
+	driver_check_dependencies
 }
 
 prepare_environment() {
-        "${MKDIR:-mkdir}" -p "${TMP}"
-        "${CHMOD:-chmod}" 700 "${TMP}"
-
-        if [ "${CLIENT_ONLY}" -eq 0 ] && [ "${DRIVER}" != "nala" ]
-        then
-                log "Checking mysql system account"
-                "${GETENT}" group mysql >/dev/null 2>&1 || "${GROUPADD}" --system mysql
-                "${ID:-id}" mysql >/dev/null 2>&1 || "${USERADD}" --system --gid mysql --home-dir /nonexistent --shell /usr/sbin/nologin mysql
-                "${ID:-id}" mysql >/dev/null 2>&1 || die "Failed to create mysql user."
-        fi
+	"${MKDIR:-mkdir}" -p "${TMP}" && "${CHMOD:-chmod}" 700 "${TMP}"
+	"${GETENT}" group "${MARIADB_GROUP}" >/dev/null 2>&1 || "${GROUPADD}" --system "${MARIADB_GROUP}"
+	"${ID:-id}" "${MARIADB_USER}" >/dev/null 2>&1 || "${USERADD}" --system --gid "${MARIADB_GROUP}" --home-dir "${DATADIR}" --shell /usr/sbin/nologin "${MARIADB_USER}"
+	"${MKDIR:-mkdir}" -p "${DATADIR}" /etc/mysql /etc/mysql/mariadb.conf.d /var/log/mysql /run/mysqld
 }
 
-acquire_software() {
-        driver_acquire_software
+resolve_auto_sizing() {
+	TOTAL_MB="$("${AWK:-awk}" '/^MemTotal:/ {printf "%d", $2 / 1024}' /proc/meminfo 2>/dev/null || true)"
+	[ -n "${TOTAL_MB}" ] && [ "${TOTAL_MB}" -gt 0 ] || TOTAL_MB=1024
+
+	CPU_CORES="$("${NPROC}" 2>/dev/null || "${PRINTF:-printf}" '1')"
+	[ -n "${CPU_CORES}" ] && [ "${CPU_CORES}" -gt 0 ] || CPU_CORES=1
+
+	if [ "${TOTAL_MB}" -le 2048 ]; then
+		INNODB_BUFFER_POOL_MB=$((TOTAL_MB * 45 / 100))
+	else
+		INNODB_BUFFER_POOL_MB=$((TOTAL_MB * 55 / 100))
+	fi
+	[ "${INNODB_BUFFER_POOL_MB}" -lt 256 ] && INNODB_BUFFER_POOL_MB=256
+
+	INNODB_LOG_FILE_MB=$((INNODB_BUFFER_POOL_MB / 4))
+	[ "${INNODB_LOG_FILE_MB}" -lt 64 ] && INNODB_LOG_FILE_MB=64
+	[ "${INNODB_LOG_FILE_MB}" -gt 2048 ] && INNODB_LOG_FILE_MB=2048
+
+	MAX_CONNECTIONS=$((TOTAL_MB / 8))
+	[ "${MAX_CONNECTIONS}" -lt 100 ] && MAX_CONNECTIONS=100
+	[ "${MAX_CONNECTIONS}" -gt 1000 ] && MAX_CONNECTIONS=1000
+
+	THREAD_CACHE_SIZE=$((MAX_CONNECTIONS / 4))
+	[ "${THREAD_CACHE_SIZE}" -lt 16 ] && THREAD_CACHE_SIZE=16
+	[ "${THREAD_CACHE_SIZE}" -gt 128 ] && THREAD_CACHE_SIZE=128
+
+	if [ "${TOTAL_MB}" -le 1536 ]; then
+		TABLE_OPEN_CACHE=1024
+		TMP_TABLE_MB=32
+	elif [ "${TOTAL_MB}" -le 4096 ]; then
+		TABLE_OPEN_CACHE=2048
+		TMP_TABLE_MB=64
+	else
+		TABLE_OPEN_CACHE=4096
+		TMP_TABLE_MB=128
+	fi
+	TABLE_DEFINITION_CACHE="${TABLE_OPEN_CACHE}"
+	OPEN_FILES_LIMIT=$((TABLE_OPEN_CACHE * 4 + MAX_CONNECTIONS * 2))
+	[ "${OPEN_FILES_LIMIT}" -lt 8192 ] && OPEN_FILES_LIMIT=8192
+
+	log "Auto-sized MariaDB (${TOTAL_MB}MB RAM, ${CPU_CORES} vCPU): buffer_pool=${INNODB_BUFFER_POOL_MB}M, log_file=${INNODB_LOG_FILE_MB}M, max_connections=${MAX_CONNECTIONS}"
 }
 
-install_software() {
-        driver_install_software
+render_template() {
+	SRC_TPL="$1"
+	DEST_CONF="$2"
+	SEP="$("${PRINTF:-printf}" '\001')"
+	"${SED:-sed}" \
+		-e "s${SEP}__TOTAL_MB__${SEP}${TOTAL_MB}${SEP}g" \
+		-e "s${SEP}__CPU_CORES__${SEP}${CPU_CORES}${SEP}g" \
+		-e "s${SEP}__MARIADB_PORT__${SEP}${MARIADB_PORT}${SEP}g" \
+		-e "s${SEP}__MARIADB_BIND_ADDRESS__${SEP}${MARIADB_BIND_ADDRESS}${SEP}g" \
+		-e "s${SEP}__MARIADB_USER__${SEP}${MARIADB_USER}${SEP}g" \
+		-e "s${SEP}__BASEDIR__${SEP}${BASEDIR}${SEP}g" \
+		-e "s${SEP}__DATADIR__${SEP}${DATADIR}${SEP}g" \
+		-e "s${SEP}__MAX_CONNECTIONS__${SEP}${MAX_CONNECTIONS}${SEP}g" \
+		-e "s${SEP}__THREAD_CACHE_SIZE__${SEP}${THREAD_CACHE_SIZE}${SEP}g" \
+		-e "s${SEP}__TABLE_OPEN_CACHE__${SEP}${TABLE_OPEN_CACHE}${SEP}g" \
+		-e "s${SEP}__TABLE_DEFINITION_CACHE__${SEP}${TABLE_DEFINITION_CACHE}${SEP}g" \
+		-e "s${SEP}__OPEN_FILES_LIMIT__${SEP}${OPEN_FILES_LIMIT}${SEP}g" \
+		-e "s${SEP}__INNODB_BUFFER_POOL_MB__${SEP}${INNODB_BUFFER_POOL_MB}${SEP}g" \
+		-e "s${SEP}__INNODB_LOG_FILE_MB__${SEP}${INNODB_LOG_FILE_MB}${SEP}g" \
+		-e "s${SEP}__TMP_TABLE_MB__${SEP}${TMP_TABLE_MB}${SEP}g" \
+		-e "s${SEP}__SERVER_ID__${SEP}${SERVER_ID}${SEP}g" \
+		"${SRC_TPL}" > "${DEST_CONF}"
 }
 
 configure_software() {
-        log "Writing shared MariaDB configuration"
-        "${MKDIR:-mkdir}" -p "${CONFIGDIR}"
+	resolve_auto_sizing
+	log "Writing MariaDB configuration (${CONFIG_FILE})"
+	render_template "${TEMPLATE_DIR}/my.cnf.tpl" "${CONFIG_FILE}"
 
-        if command -v update-alternatives >/dev/null 2>&1
-        then
-                update-alternatives --remove-all my.cnf >/dev/null 2>&1 || true
-        fi
-        "${RM:-rm}" -f "${CONFIG_FILE}" /etc/my.cnf
-
-        "${CAT:-cat}" > "${CONFIG_FILE}" <<EOF
-[client]
-port = ${MARIADB_PORT}
-socket = /run/mysqld/mysqld.sock
-default-character-set = utf8mb4
-EOF
-
-        [ "${CLIENT_ONLY}" -eq 0 ] || return 0
-
-        "${MKDIR:-mkdir}" -p "${DATADIR}" "${LOGDIR}"
-        "${CHOWN:-chown}" -R mysql:mysql "${DATADIR}" "${LOGDIR}"
-        "${CHMOD:-chmod}" 750 "${DATADIR}" "${LOGDIR}"
-
-        MEM_MB="$("${AWK:-awk}" '/^MemTotal:/ {printf "%d", $2 / 1024; exit}' /proc/meminfo 2>/dev/null || "${PRINTF:-printf}" '1024')"
-        if [ "${MEM_MB}" -le 1536 ]
-        then
-                INNODB_POOL="128M"
-                MAX_CONNS="30"
-        else
-                POOL_MB=$(( MEM_MB / 4 ))
-                INNODB_POOL="${POOL_MB}M"
-                MAX_CONNS=$(( MEM_MB / 32 ))
-                [ "${MAX_CONNS}" -le 150 ] || MAX_CONNS=150
-        fi
-
-        "${CAT:-cat}" >> "${CONFIG_FILE}" <<EOF
-
-[mysqld]
-user = mysql
-port = ${MARIADB_PORT}
-bind-address = ${BIND_ADDRESS}
-socket = /run/mysqld/mysqld.sock
-datadir = ${DATADIR}
-pid-file = /run/mysqld/mysqld.pid
-log-error = ${LOGDIR}/error.log
-
-character-set-server = utf8mb4
-collation-server = utf8mb4_unicode_ci
-local-infile = 0
-skip-name-resolve = 1
-
-innodb_buffer_pool_size = ${INNODB_POOL}
-innodb_log_buffer_size = 8M
-innodb_flush_method = O_DIRECT
-
-max_connections = ${MAX_CONNS}
-thread_cache_size = 4
-table_open_cache = 200
-table_definition_cache = 200
-
-sort_buffer_size = 256K
-read_buffer_size = 256K
-read_rnd_buffer_size = 256K
-join_buffer_size = 256K
-tmp_table_size = 16M
-max_heap_table_size = 16M
-
-performance_schema = OFF
-
-binlog_expire_logs_seconds = 259200
-max_binlog_size = 50M
-EOF
-
-        driver_configure_backend
+	if [ ! -d "${DATADIR}/mysql" ]; then
+		log "Initializing MariaDB system database in ${DATADIR}"
+		INIT_BIN="$(command -v mariadb-install-db 2>/dev/null || "${PRINTF:-printf}" '%s/scripts/mariadb-install-db' "${BASEDIR}")"
+		[ -x "${INIT_BIN}" ] || die "Missing mariadb-install-db binary"
+		"${INIT_BIN}" --user="${MARIADB_USER}" --basedir="${BASEDIR}" --datadir="${DATADIR}" >/dev/null
+	fi
 }
 
 apply_permissions() {
-        log "Applying MariaDB filesystem permissions"
-        "${CHOWN:-chown}" -R root:root "${CONFIGDIR}"
-        "${CHMOD:-chmod}" 755 "${CONFIGDIR}"
-        "${CHMOD:-chmod}" 644 "${CONFIG_FILE}"
-
-        [ "${CLIENT_ONLY}" -eq 0 ] || return 0
-
-        "${CHOWN:-chown}" -R mysql:mysql "${DATADIR}" "${LOGDIR}"
-        "${CHMOD:-chmod}" 750 "${DATADIR}" "${LOGDIR}"
-        "${FIND:-find}" "${LOGDIR}" -type f -exec "${CHMOD:-chmod}" 640 {} +
-
-        "${MKDIR:-mkdir}" -p /run/mysqld
-        "${CHOWN:-chown}" mysql:mysql /run/mysqld
-        "${CHMOD:-chmod}" 755 /run/mysqld
+	"${CHOWN:-chown}" -R "${MARIADB_USER}:${MARIADB_GROUP}" "${DATADIR}" /var/log/mysql /run/mysqld
+	"${CHMOD:-chmod}" 750 "${DATADIR}" /var/log/mysql
+	"${CHOWN:-chown}" root:root "${CONFIG_FILE}"
+	"${CHMOD:-chmod}" 644 "${CONFIG_FILE}"
 }
 
 register_services() {
-        [ "${CLIENT_ONLY}" -eq 0 ] || return 0
-        driver_register_services
-        "${SYSTEMCTL:-systemctl}" daemon-reload
-        "${SYSTEMCTL:-systemctl}" enable mariadb.service || die "Failed to enable MariaDB service."
+	driver_register_services
+	"${SYSTEMCTL:-systemctl}" daemon-reload
+	"${RUN_SERVICE_COMMAND}" mariadb enable || die "Failed to enable mariadb service."
 }
 
 activate_services() {
-        [ "${CLIENT_ONLY}" -eq 0 ] || return 0
+	log "Starting MariaDB service"
+	if ! "${RUN_SERVICE_COMMAND}" mariadb restart; then
+		"${JOURNALCTL}" -u mariadb.service -n 50 --no-pager >&2 || true
+		die "MariaDB failed to start."
+	fi
 
-        log "Starting MariaDB (waiting for sd_notify readiness)"
-        if ! "${SYSTEMCTL:-systemctl}" restart mariadb.service
-        then
-                "${JOURNALCTL}" -u mariadb.service -n 50 --no-pager >&2 || true
-                if [ -f "${LOGDIR}/error.log" ]
-                then
-                        "${CAT:-cat}" "${LOGDIR}/error.log" >&2
-                fi
-                die "MariaDB failed to start."
-        fi
+	log "Hardening initial MariaDB installation"
+	CLIENT_BIN="$(command -v mariadb 2>/dev/null || "${PRINTF:-printf}" '/usr/bin/mariadb')"
+	"${CLIENT_BIN}" -u root <<EOF
+DELETE FROM mysql.global_priv WHERE User='';
+DELETE FROM mysql.global_priv WHERE User='root' AND Host NOT IN ('localhost', '127.0.0.1', '::1');
+DROP DATABASE IF EXISTS test;
+DELETE FROM mysql.db WHERE Db='test' OR Db='test\_%';
+FLUSH PRIVILEGES;
+EOF
+
+	if [ -n "${ROOT_PASSWORD}" ]; then
+		ESC_PASS="$("${PRINTF:-printf}" '%s' "${ROOT_PASSWORD}" | "${SED:-sed}" "s/'/''/g")"
+		"${CLIENT_BIN}" -u root -e "ALTER USER 'root'@'localhost' IDENTIFIED VIA mysql_native_password USING PASSWORD('${ESC_PASS}') OR unix_socket; FLUSH PRIVILEGES;"
+	fi
 }
 
 verify_installation() {
-        log "Verifying installation (driver: ${DRIVER})"
-        "${MARIADB_BIN}" --version
-
-        if [ "${CLIENT_ONLY}" -eq 0 ]
-        then
-                "${SYSTEMCTL:-systemctl}" is-active --quiet mariadb.service || die "MariaDB service is not active."
-                "${MARIADB_ADMIN_BIN}" --no-defaults --protocol=socket --socket=/run/mysqld/mysqld.sock ping >/dev/null 2>&1 || die "MariaDB socket unresponsive."
-                "${PRINTF:-printf}" "MariaDB (%s) ready on %s:%s\n" "${DRIVER}" "${BIND_ADDRESS}" "${MARIADB_PORT}"
-        else
-                "${PRINTF:-printf}" "MariaDB client (%s) ready.\n" "${DRIVER}"
-        fi
+	log "Verifying MariaDB installation"
+	"${MARIADB_BIN}" --version
+	"${RUN_SERVICE_COMMAND}" mariadb is-active >/dev/null 2>&1 || die "mariadb service is not active."
+	CLIENT_BIN="$(command -v mariadb 2>/dev/null || "${PRINTF:-printf}" '/usr/bin/mariadb')"
+	"${CLIENT_BIN}" -u root -e "SELECT VERSION() AS version, @@innodb_buffer_pool_size/1048576 AS buffer_pool_mb, @@max_connections AS max_connections;"
 }
 
 trap cleanup EXIT
 trap 'exit 1' HUP INT TERM
 
-validate_arguments "$@"
-check_environment
-check_dependencies
-check_existing_installation
-prepare_environment
-acquire_software
-install_software
-configure_software
-apply_permissions
-register_services
-activate_services
-verify_installation
+validate_arguments "$@"; check_environment; check_existing_installation; check_dependencies
+prepare_environment; driver_acquire_software; driver_install_software
+[ "${BUILD_ONLY}" -eq 1 ] && exit 0
+configure_software; apply_permissions; register_services; activate_services; verify_installation
+

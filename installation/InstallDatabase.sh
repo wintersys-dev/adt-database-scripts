@@ -52,19 +52,19 @@ run_database_installer() {
 	fi
 
 	DB_PORT="$("${extract_config_value_script}" 'DBPORT' 2>/dev/null || true)"
-	DB_BIND_ADDRESS="$("${extract_config_value_script}" 'DBPRIVATEIP' 2>/dev/null || true)"
-	DB_VERSION="$("${extract_config_value_script}" 'DBVERSION' 2>/dev/null || true)"
+#	DB_BIND_ADDRESS="$("${extract_config_value_script}" 'DBPRIVATEIP' 2>/dev/null || true)"
+#	DB_VERSION="$("${extract_config_value_script}" 'DBVERSION' 2>/dev/null || true)"
 
 	EXTRA_ARGS=""
-	if [ -n "${DB_VERSION}" ]; then
+#	if [ -n "${DB_VERSION}" ]; then
 		case " ${EXPANDED_CMD} " in *" --version "*) ;; *) EXTRA_ARGS="${EXTRA_ARGS} --version ${DB_VERSION}" ;; esac
-	fi
+#	fi
 	if [ -n "${DB_PORT}" ]; then
 		case " ${EXPANDED_CMD} " in *" --port "*) ;; *) EXTRA_ARGS="${EXTRA_ARGS} --port ${DB_PORT}" ;; esac
 	fi
-	if [ -n "${DB_BIND_ADDRESS}" ]; then
+#	if [ -n "${DB_BIND_ADDRESS}" ]; then
 		case " ${EXPANDED_CMD} " in *" --bind-address "*) ;; *) EXTRA_ARGS="${EXTRA_ARGS} --bind-address ${DB_BIND_ADDRESS}" ;; esac
-	fi
+#	fi
 
 	# shellcheck disable=SC2086
 	${EXPANDED_CMD} ${EXTRA_ARGS}

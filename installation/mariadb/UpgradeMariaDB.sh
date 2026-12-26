@@ -1,9 +1,9 @@
 #!/bin/sh
 #: Name:        UpgradeMariaDB.sh
-#: Purpose:     Zero-downtime staged binary upgrade for MariaDB (tarball & source builds)
+#: Purpose:     Staged binary upgrade for MariaDB (tarball & source builds) with automatic rollback
 #: Author:      Peter Winter
 #: Date:        26/12/2026
-#: Version:     1.0
+#: Version:     1.2
 set -eu
 umask 022
 
@@ -15,6 +15,11 @@ elif [ -r /home/buildhome.dat ]; then
 	[ -r "${HOME}/utilities/config/Environment.sh" ] && . "${HOME}/utilities/config/Environment.sh"
 else
 	HOME="/root"
+fi
+
+if [ "${1:-}" = "-h" ] || [ "${1:-}" = "--help" ]; then
+	"${GREP:-grep}" '^#:' "$0" | "${CUT:-cut}" -c 4-
+	exit 0
 fi
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -29,7 +34,6 @@ while [ "$#" -gt 0 ]; do
 	case "$1" in
 		--driver)  [ "$#" -ge 2 ] || die "Missing driver"; DRIVER="$2"; shift 2 ;;
 		--version) [ "$#" -ge 2 ] || die "Missing version"; TARGET_VERSION="$2"; shift 2 ;;
-		-h|--help) "${PRINTF:-printf}" "Usage: %s [--driver tarball|source] --version X.Y.Z\n" "$0"; exit 0 ;;
 		*)         die "Unknown argument: $1" ;;
 	esac
 done
@@ -53,3 +57,4 @@ fi
 log "Running mariadb-upgrade"
 /usr/bin/mariadb-upgrade --silent || true
 /usr/sbin/mariadbd --version
+

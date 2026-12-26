@@ -10,6 +10,7 @@
 #:
 #: Example Cron Entry:
 #:   15 4 * * 0 /root/installation/mariadb/AutoUpgradeMariaDB.sh --driver tarball --keep 3 >/var/log/mariadb-autoupgrade.log 2>&1
+#: 15 4 * * 0 /home/YOUR_HOMEDIR/installation/mariadb/AutoUpgradeMariaDB.sh --driver source --keep 3 >/var/log/mariadb-autoupgrade.log 2>&1
 set -eu
 
 if [ -r /home/homedir.dat ]; then

@@ -222,7 +222,7 @@ fi
 cd ${HOME}
 
 count="0"
-while [ ! -f ${HOME}/runtime/DATABASE_SYSTEM_INSTALLED ] && [ "${count}" -lt "71" ]
+while [ ! -f ${HOME}/runtime/DATABASE_SERVER_INSTALLED ] && [ "${count}" -lt "71" ]
 do
 	"${SLEEP}" 2
 	count="$((count + 1))"

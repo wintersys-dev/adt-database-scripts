@@ -47,6 +47,8 @@ CLIENT_MODE=0
 check_config_value_script="${HOME}/utilities/config/CheckConfigValue.sh"
 extract_config_value_script="${HOME}/utilities/config/ExtractConfigValue.sh"
 install_database_script="${HOME}/runtime/installedsoftware/InstallDatabase.sh"
+initialise_database_script="${HOME}/services/database/InitialiseDatabase.sh"
+install_application_db_script="${HOME}/application/InstallApplicationDB.sh"
 
 run_database_installer() {
 	DB_CONF="$1"

@@ -74,11 +74,11 @@ if [ "$("${check_config_value_script}" DATABASEINSTALLATIONTYPE:DBaaS)" = "1" ];
 	CLIENT_MODE=1
 fi
 
-if [ "$("${check_config_value_script}" DATABASEENGINE:MARIADB)" = "1" ]; then
+if [ "$("${check_config_value_script}" DATABASEINSTALLATIONTYPE:Maria)" = "1" ]; then
 	run_database_installer "${HOME}/installation/mariadb/database.conf" "${CLIENT_MODE}"
-elif [ "$("${check_config_value_script}" DATABASEENGINE:MYSQL)" = "1" ]; then
+elif [ "$("${check_config_value_script}" DATABASEINSTALLATIONTYPE:MySQL)" = "1" ]; then
 	run_database_installer "${HOME}/installation/mysql/database.conf" "${CLIENT_MODE}"
-elif [ "$("${check_config_value_script}" DATABASEENGINE:POSTGRES)" = "1" ]; then
+elif [ "$("${check_config_value_script}" DATABASEINSTALLATIONTYPE:Postgres)" = "1" ]; then
 	run_database_installer "${HOME}/installation/postgresql/database.conf" "${CLIENT_MODE}"
 else
 	"${PRINTF:-printf}" "No database engine selected; skipping database installation.\n"

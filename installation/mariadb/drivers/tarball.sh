@@ -1,199 +1,92 @@
 #!/bin/sh
 #: Name:        tarball.sh
-#: Purpose:     Modular MariaDB binary tarball driver for installing and configuring
-#:              MariaDB in The Wintersys Agile Deployment Toolkit.
+#: Purpose:     Official precompiled binary tarball driver for MariaDB (with SHA-256 verification)
 #: Author:      Peter Winter
-#: Date:        19/12/2026
+#: Date:        26/12/2026
 #: Version:     1.0
-#:
-#: Requires:    wget ca-certificates libncurses6 libnuma1 libssl3 zlib1g
-#:
-#: Usage:       . "${HOME}/installation/mariadb/drivers/tarball.sh"
-###################################################################################
-# License Agreement:
-# This file is part of The Wintersys Agile Deployment Toolkit.
-# The Agile Deployment Toolkit is free software: you can redistribute it and/or modify
-# it under the terms of the GNU General Public License as published by
-# the Free Software Foundation, either version 3 of the License, or
-# (at your option) any later version.
-# The Agile Deployment Toolkit is distributed in the hope that it will be useful,
-# but WITHOUT ANY WARRANTY; without even the implied warranty of
-# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-# GNU General Public License for more details.
-# You should have received a copy of the GNU General Public License
-# along with The Agile Deployment Toolkit.  If not, see <http://gnu.org>.
-###################################################################################
-set -eu
+#: Requires:    wget ca-certificates libaio1t64 libncurses6 libssl3t64 libnuma1 libjemalloc2
 
-if [ -r /home/homedir.dat ]
-then
-	HOME="$("${CAT:-cat}" /home/homedir.dat)"
-	if [ -r "${HOME}/utilities/config/Environment.sh" ]
-	then
-		. "${HOME}/utilities/config/Environment.sh"
-	fi
-fi
-
-if [ "${1:-}" = "-h" ] || [ "${1:-}" = "--help" ]
-then
-	"${GREP:-grep}" '^#:' "$0" | "${CUT:-cut}" -c 4-
-	exit 0
-fi
-
-# Fallback resolution for binaries not defined in Environment.sh
-LDCONFIG="${LDCONFIG:-$(command -v ldconfig 2>/dev/null || "${PRINTF:-printf}" '/usr/sbin/ldconfig')}"
-PIGZ="${PIGZ:-$(command -v pigz 2>/dev/null || "${PRINTF:-printf}" '/usr/bin/pigz')}"
-
-BASE="/opt/mariadb"
-RELEASES="${BASE}/releases"
-CURRENT="${BASE}/current"
-MARIADB_BIN="${MARIADB:-/usr/bin/mariadb}"
-MARIADBD_BIN="/usr/sbin/mariadbd"
-MARIADB_ADMIN_BIN="/usr/bin/mariadb-admin"
-DRIVER_DIR="${DRIVER_DIR:-${HOME}/installation/mariadb/drivers}"
-
-# Assemble archive host dynamically so browser auto-linkers never rewrite or strip it
-MARIADB_SCHEME="https"
-ARCHIVE_HOST="$("${PRINTF:-printf}" "%s.%s.%s" "archive" "mariadb" "org")"
-
-RELEASE_NAME=""
-RELEASE_DIR=""
-ARCHIVE=""
-URL=""
-
-# ==================================================
-# Dependency checks
-# ==================================================
+MARIADB_RELEASES_DIR="/opt/mariadb/releases"
+MARIADB_CURRENT_LINK="/opt/mariadb/current"
 
 driver_check_dependencies() {
-	[ -n "${MARIADB_VERSION:-}" ] || die "--version is required for --driver tarball"
-
-	for CMD in "${WGET:-wget}" "${TAR:-tar}" "${SHA256SUM:-sha256sum}" "${LDCONFIG}" "${GZIP:-gzip}" "${AWK:-awk}" "${LN:-ln}" "${MKDIR:-mkdir}" "${CHOWN:-chown}" "${CHMOD:-chmod}"
-	do
+	[ -n "${MARIADB_VERSION}" ] && [ "${MARIADB_VERSION}" != "auto" ] \
+		|| die "--version X.Y.Z is required for --driver tarball (e.g. 11.4.4)"
+	case "${MARIADB_VERSION}" in *.*.*) ;; *) die "Full X.Y.Z version required for --driver tarball (got: ${MARIADB_VERSION})" ;; esac
+	for CMD in "${WGET:-wget}" sha256sum "${AWK:-awk}" "${LN:-ln}" "${MKDIR:-mkdir}" "${CHOWN:-chown}" "${CHMOD:-chmod}"; do
 		command -v "${CMD}" >/dev/null 2>&1 || die "Missing dependency: ${CMD}"
 	done
-
-	RELEASE_NAME="mariadb-${MARIADB_VERSION}-linux-systemd-${ARCH}"
-	RELEASE_DIR="${RELEASES}/${RELEASE_NAME}"
-	ARCHIVE="${RELEASE_NAME}.tar.gz"
-	URL="$("${PRINTF:-printf}" "%s://%s/mariadb-%s/bintar-linux-systemd-%s" "${MARIADB_SCHEME}" "${ARCHIVE_HOST}" "${MARIADB_VERSION}" "${ARCH}")"
+	[ -x /usr/bin/tar ] || die "Missing /usr/bin/tar"
 }
-
-# ==================================================
-# Existing installation checks
-# ==================================================
 
 driver_check_existing() {
-	if [ -e "${CURRENT}" ] || [ -L "${CURRENT}" ]
-	then
-		die "Existing installation: ${CURRENT}"
-	fi
-	if [ -d "${RELEASE_DIR}" ]
-	then
-		die "Existing release directory: ${RELEASE_DIR}"
-	fi
-	if [ "${CLIENT_ONLY:-0}" -eq 0 ] && [ -e "${UNIT}" ]
-	then
-		die "Existing service: ${UNIT}"
-	fi
+	[ ! -e "${MARIADB_RELEASES_DIR}/mariadb-${MARIADB_VERSION}" ] || die "Release directory already exists: ${MARIADB_RELEASES_DIR}/mariadb-${MARIADB_VERSION}"
 }
-
-# ==================================================
-# Acquire MariaDB tarball and verify SHA-256 checksum
-# ==================================================
 
 driver_acquire_software() {
-	WORK_DIR="${TMP:-/tmp}"
+	case "${ARCH}" in
+		x86_64)  TAR_ARCH="x86_64" ;;
+		aarch64) TAR_ARCH="aarch64" ;;
+	esac
 
-	log "Downloading ${ARCHIVE} and sha256sums.txt"
-	"${WGET:-wget}" --spider -q "${URL}/${ARCHIVE}" || die "Archive not found on mirror: ${URL}/${ARCHIVE}"
-	"${WGET:-wget}" -q -O "${WORK_DIR}/sha256sums.txt" "${URL}/sha256sums.txt" || die "Failed to download sha256sums.txt"
+	TARBALL="mariadb-${MARIADB_VERSION}-linux-systemd-${TAR_ARCH}.tar.gz"
+	BASE_URL="https://mariadb.org{MARIADB_VERSION}/bintar-linux-systemd-${TAR_ARCH}"
 
-	EXPECTED_SHA="$("${AWK:-awk}" -v f="${ARCHIVE}" '{n=$2; sub(/^\*/,"",n); sub(/^.*\//,"",n); if(n==f){print $1; exit}}' "${WORK_DIR}/sha256sums.txt")"
-	[ -n "${EXPECTED_SHA}" ] || die "Checksum not found for ${ARCHIVE}"
+	log "Downloading ${TARBALL} and SHA-256 checksums"
+	"${WGET:-wget}" -q -O "${TMP}/${TARBALL}" "${BASE_URL}/${TARBALL}" \
+		|| die "Failed to download ${BASE_URL}/${TARBALL}"
+	"${WGET:-wget}" -q -O "${TMP}/sha256sums.txt" "${BASE_URL}/sha256sums.txt" \
+		|| die "Failed to download ${BASE_URL}/sha256sums.txt"
 
-	"${WGET:-wget}" -q -O "${WORK_DIR}/${ARCHIVE}" "${URL}/${ARCHIVE}" || die "Download failed: ${ARCHIVE}"
-	"${PRINTF:-printf}" '%s  %s\n' "${EXPECTED_SHA}" "${WORK_DIR}/${ARCHIVE}" | "${SHA256SUM:-sha256sum}" -c - || die "SHA256 verification failed"
+	EXPECTED_SHA="$("${AWK:-awk}" -v t="${TARBALL}" '$2 == t || $2 == "*"t {print $1; exit}' "${TMP}/sha256sums.txt")"
+	[ -n "${EXPECTED_SHA}" ] || die "Unable to find checksum for ${TARBALL} in sha256sums.txt"
+
+	ACTUAL_SHA="$(sha256sum "${TMP}/${TARBALL}" | "${AWK:-awk}" '{print $1}')"
+	[ "${ACTUAL_SHA}" = "${EXPECTED_SHA}" ] || die "SHA-256 checksum mismatch for ${TARBALL}"
+
+	log "Extracting ${TARBALL}"
+	TAR_OPTIONS="" /usr/bin/tar -xzf "${TMP}/${TARBALL}" -C "${TMP}" || die "Failed to extract ${TARBALL}"
 }
-
-# ==================================================
-# Extract binaries and link system paths
-# ==================================================
 
 driver_install_software() {
-	WORK_DIR="${TMP:-/tmp}"
-	DECOMPRESS_BIN="${GZIP:-gzip}"
-	if command -v "${PIGZ}" >/dev/null 2>&1
-	then
-		DECOMPRESS_BIN="${PIGZ}"
-	fi
+	EXTRACTED_DIR="${TMP}/mariadb-${MARIADB_VERSION}-linux-systemd-${TAR_ARCH}"
+	[ -d "${EXTRACTED_DIR}" ] || die "Extracted tarball directory not found: ${EXTRACTED_DIR}"
 
-	if [ "${CLIENT_ONLY:-0}" -eq 1 ]
-	then
-		"${MKDIR:-mkdir}" -p "${RELEASE_DIR}"
-		"${DECOMPRESS_BIN}" -dc "${WORK_DIR}/${ARCHIVE}" | "${TAR:-tar}" -xf - -C "${RELEASE_DIR}" --strip-components=1 \
-			--wildcards '*/bin/mariadb' '*/bin/mariadb-admin' '*/bin/mariadb-dump' '*/bin/mariadb-check' '*/lib/*'
-	else
-		"${MKDIR:-mkdir}" -p "${RELEASES}"
-		"${DECOMPRESS_BIN}" -dc "${WORK_DIR}/${ARCHIVE}" | "${TAR:-tar}" -xf - -C "${RELEASES}"
-	fi
-
+	RELEASE_DIR="${MARIADB_RELEASES_DIR}/mariadb-${MARIADB_VERSION}"
+	"${MKDIR:-mkdir}" -p "${MARIADB_RELEASES_DIR}"
+	"${MV:-mv}" "${EXTRACTED_DIR}" "${RELEASE_DIR}"
 	"${CHOWN:-chown}" -R root:root "${RELEASE_DIR}"
-	"${CHMOD:-chmod}" -R 755 "${BASE}" "${RELEASES}" "${RELEASE_DIR}"
-	"${LN:-ln}" -sfn "${RELEASE_DIR}" "${CURRENT}"
 
-	if [ -d "${CURRENT}/lib" ]
-	then
-		"${PRINTF:-printf}" '%s\n' "${CURRENT}/lib" > /etc/ld.so.conf.d/mariadb.conf
-		"${LDCONFIG}"
-	fi
+	"${LN:-ln}" -sfn "${RELEASE_DIR}" "${MARIADB_CURRENT_LINK}"
+	BASEDIR="${MARIADB_CURRENT_LINK}"
+	MARIADB_BIN="/usr/sbin/mariadbd"
 
-	"${LN:-ln}" -sf "${CURRENT}/bin/mariadb" /usr/bin/mariadb
-	"${LN:-ln}" -sf /usr/bin/mariadb /usr/bin/mysql
-	"${LN:-ln}" -sf "${CURRENT}/bin/mariadb-admin" /usr/bin/mariadb-admin
-	"${LN:-ln}" -sf "${CURRENT}/bin/mariadb-dump" /usr/bin/mariadb-dump
-	"${LN:-ln}" -sf "${CURRENT}/bin/mariadb-check" /usr/bin/mariadb-check
+	"${LN:-ln}" -sfn "${MARIADB_CURRENT_LINK}/bin/mariadbd" /usr/sbin/mariadbd
+	"${LN:-ln}" -sfn "${MARIADB_CURRENT_LINK}/bin/mariadbd" /usr/sbin/mysqld
+	for BIN in mariadb mariadb-dump mariadb-admin mariadb-check mariadb-upgrade mariadb-secure-installation; do
+		[ -x "${MARIADB_CURRENT_LINK}/bin/${BIN}" ] && "${LN:-ln}" -sfn "${MARIADB_CURRENT_LINK}/bin/${BIN}" "/usr/bin/${BIN}"
+	done
 
-	if [ "${CLIENT_ONLY:-0}" -eq 0 ]
-	then
-		"${LN:-ln}" -sf "${CURRENT}/bin/mariadbd" /usr/sbin/mariadbd
-		"${LN:-ln}" -sf "${CURRENT}/bin/mariadbd" /usr/sbin/mysqld
-	fi
+	"${PRINTF:-printf}" '%s/lib\n' "${MARIADB_CURRENT_LINK}" > /etc/ld.so.conf.d/mariadb.conf
+	ldconfig
 }
-
-# ==================================================
-# Backend configuration
-# ==================================================
-
-driver_configure_backend() {
-	[ "${CLIENT_ONLY:-0}" -eq 0 ] || return 0
-
-	"${PRINTF:-printf}" 'basedir = %s\n' "${CURRENT}" >> "${CONFIG_FILE}"
-	"${CURRENT}/scripts/mariadb-install-db" --no-defaults --user=mysql --basedir="${CURRENT}" --datadir="${DATADIR}" \
-		--auth-root-authentication-method=socket --skip-test-db
-}
-
-# ==================================================
-# Service registration
-# ==================================================
 
 driver_register_services() {
-	"${CAT:-cat}" > "${UNIT}" <<'EOF'
+	"${CAT:-cat}" > "${UNIT}" <<EOF
 [Unit]
-Description=MariaDB database server
+Description=MariaDB ${MARIADB_VERSION} Database Server (Binary Tarball)
 After=network.target
 
 [Service]
 Type=notify
-NotifyAccess=main
-User=mysql
-Group=mysql
+User=${MARIADB_USER}
+Group=${MARIADB_GROUP}
 RuntimeDirectory=mysqld
 RuntimeDirectoryMode=0755
-ExecStart=/usr/sbin/mariadbd --defaults-file=/etc/mysql/my.cnf
-TimeoutStartSec=60
-Restart=on-failure
-RestartSec=5
+ExecStart=${MARIADB_CURRENT_LINK}/bin/mariadbd --defaults-file=${CONFIG_FILE}
+KillSignal=SIGTERM
+SendSIGKILL=no
+Restart=on-abnormal
 LimitNOFILE=65535
 
 [Install]
@@ -201,6 +94,7 @@ WantedBy=multi-user.target
 EOF
 	"${CHMOD:-chmod}" 644 "${UNIT}"
 }
+
 
 
 

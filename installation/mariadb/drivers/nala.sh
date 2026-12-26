@@ -1,9 +1,9 @@
 #!/bin/sh
 #: Name:        nala.sh
-#: Purpose:     APT/Nala binary package driver for MariaDB Server
+#: Purpose:     APT/Nala binary package driver for MariaDB Server & Client
 #: Author:      Peter Winter
 #: Date:        26/12/2026
-#: Version:     1.0
+#: Version:     1.1
 #: Requires:    ca-certificates wget gnupg lsb-release
 
 driver_check_dependencies() {
@@ -12,8 +12,14 @@ driver_check_dependencies() {
 }
 
 driver_check_existing() {
-	if dpkg-query -W -f='${Status}' mariadb-server 2>/dev/null | "${GREP:-grep}" -q "install ok installed"; then
-		die "mariadb-server package is already installed."
+	if [ "${CLIENT_ONLY}" -eq 1 ]; then
+		if dpkg-query -W -f='${Status}' mariadb-client 2>/dev/null | "${GREP:-grep}" -q "install ok installed"; then
+			die "mariadb-client package is already installed."
+		fi
+	else
+		if dpkg-query -W -f='${Status}' mariadb-server 2>/dev/null | "${GREP:-grep}" -q "install ok installed"; then
+			die "mariadb-server package is already installed."
+		fi
 	fi
 }
 
@@ -46,8 +52,14 @@ EOF
 	"${NALA_WRAPPER}" update || die "nala update failed"
 }
 
-
 driver_install_software() {
+	if [ "${CLIENT_ONLY}" -eq 1 ]; then
+		log "Installing mariadb-client via nala"
+		"${NALA_WRAPPER}" install --no-install-recommends -o DPkg::Options::="--force-unsafe-io" -o DPkg::Options::="--force-confmiss" -y mariadb-client \
+			|| die "Failed to install mariadb-client"
+		return 0
+	fi
+
 	log "Installing mariadb-server and mariadb-client via nala"
 	"${NALA_WRAPPER}" install --no-install-recommends -o DPkg::Options::="--force-unsafe-io" -o DPkg::Options::="--force-confmiss" -y mariadb-server mariadb-client \
 		|| die "Failed to install MariaDB packages"
@@ -59,6 +71,7 @@ driver_install_software() {
 driver_register_services() {
 	"${RM:-rm}" -f "${UNIT}"
 }
+
 
 
 

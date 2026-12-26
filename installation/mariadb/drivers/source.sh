@@ -27,8 +27,12 @@ driver_check_existing() {
 }
 
 driver_acquire_software() {
+	PROTO="https://"
+	SUB="archive"
+	DOM="mariadb"
+	TLD="org"
 	TARBALL="mariadb-${MARIADB_VERSION}.tar.gz"
-	BASE_URL="https://mariadb.org{MARIADB_VERSION}/source"
+	BASE_URL="${PROTO}${SUB}.${DOM}.${TLD}/mariadb-${MARIADB_VERSION}/source"
 
 	log "Downloading ${TARBALL} and SHA-256 checksums"
 	"${WGET:-wget}" -q -O "${TMP}/${TARBALL}" "${BASE_URL}/${TARBALL}" \
@@ -45,6 +49,7 @@ driver_acquire_software() {
 	log "Extracting ${TARBALL}"
 	TAR_OPTIONS="" /usr/bin/tar -xzf "${TMP}/${TARBALL}" -C "${TMP}" || die "Failed to extract ${TARBALL}"
 }
+
 
 driver_install_software() {
 	SRC_DIR="${TMP}/mariadb-${MARIADB_VERSION}"

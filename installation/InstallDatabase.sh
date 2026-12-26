@@ -83,18 +83,18 @@ run_database_installer() {
 	${EXPANDED_CMD} ${EXTRA_ARGS}
 }
 
-if [ "$("${check_config_value_script}" DATABASEINSTALLATIONTYPE:DBaaS)" = "1" ]
+if [ "$("${check_config_value_script}" DATABASEINSTALLATIONTYPE:DBaaS || true)" = "1" ]
 then
 	CLIENT_MODE=1
 fi
 
-if [ "$("${check_config_value_script}" DATABASEENGINE:MARIADB)" = "1" ]
+if [ "$("${check_config_value_script}" DATABASEINSTALLATIONTYPE:Maria || true)" = "1" ]
 then
 	run_database_installer "${HOME}/installation/mariadb/database.conf" "${CLIENT_MODE}"
-elif [ "$("${check_config_value_script}" DATABASEENGINE:MYSQL)" = "1" ]
+elif [ "$("${check_config_value_script}" DATABASEINSTALLATIONTYPE:MySQL || true)" = "1" ]
 then
 	run_database_installer "${HOME}/installation/mysql/database.conf" "${CLIENT_MODE}"
-elif [ "$("${check_config_value_script}" DATABASEENGINE:POSTGRES)" = "1" ]
+elif [ "$("${check_config_value_script}" DATABASEINSTALLATIONTYPE:Postgres || true)" = "1" ]
 then
 	run_database_installer "${HOME}/installation/postgresql/database.conf" "${CLIENT_MODE}"
 else

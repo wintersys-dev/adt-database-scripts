@@ -101,5 +101,11 @@ else
 	"${PRINTF:-printf}" "No database engine selected; skipping database installation.\n"
 fi
 
+"${initialise_database_script}"
+"${install_application_db_script}"
+
 "${MKDIR:-mkdir}" -p "$("${DIRNAME:-dirname}" "${install_database_script}")"
 "${TOUCH:-touch}" "${install_database_script}"
+
+"${TOUCH:-/usr/bin/touch}" "${HOME}/runtime/DATABASE_SERVER_INSTALLED"
+

@@ -1,0 +1,9 @@
+# Wintersys Agile Deployment Toolkit - Oracle MySQL Source CMake Manifest
+-DCMAKE_BUILD_TYPE=Release
+-DWITH_SSL=system
+-DWITH_ZLIB=system
+-DWITH_SYSTEMD=1
+-DWITH_UNIT_TESTS=0
+-DENABLED_LOCAL_INFILE=OFF
+-DWITH_ROUTER=OFF
+-DWITH_NDB=OFF

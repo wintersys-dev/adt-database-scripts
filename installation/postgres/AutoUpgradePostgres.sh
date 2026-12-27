@@ -30,7 +30,7 @@ KEEP_RELEASES=3
 PG_BIN="/usr/bin/postgres"
 RELEASES_DIR="/opt/postgresql/releases"
 CURRENT_LINK="/opt/postgresql/current"
-UPGRADE_SCRIPT="${UPGRADE_SCRIPT:-${HOME}/installation/postgresql/UpgradePostgres.sh}"
+UPGRADE_SCRIPT="${UPGRADE_SCRIPT:-${HOME}/installation/postgres/UpgradePostgres.sh}"
 SEND_EMAIL="${SEND_EMAIL:-${HOME}/services/email/SendEmail.sh}"
 LOCK_FILE="/run/lock/postgresql-auto-upgrade.lock"
 

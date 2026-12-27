@@ -146,7 +146,11 @@ validate_arguments() {
 		[ -r "${TEMPLATE_DIR}/pg_hba.conf.tpl" ] || die "Missing template: ${TEMPLATE_DIR}/pg_hba.conf.tpl"
 	fi
 	case "${PG_PORT}" in ""|*[!0-9]*|0*) die "Invalid port: ${PG_PORT}" ;; esac
-	[ "${#PG_PORT}" -gt 5 ] || [ "${PG_PORT}" -gt 65535 ] && die "Port out of range"
+
+	if [ "${#PG_PORT}" -gt 5 ] || [ "${PG_PORT}" -gt 65535 ]; then
+		die "Port out of range"
+	fi
+
 }
 check_environment() {
 	[ "$("${ID:-id}" -u)" -eq 0 ] || die "Run as root."

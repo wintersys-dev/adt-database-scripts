@@ -272,7 +272,13 @@ render_template() {
 configure_software() {
 	resolve_auto_sizing
 
-	[ "${PG_BIND_ADDRESS}" = "0.0.0.0" ] && LISTEN_ADDR="*" || LISTEN_ADDR="${PG_BIND_ADDRESS}"
+	if [ "${PG_BIND_ADDRESS}" = "0.0.0.0" ]; then
+		LISTEN_ADDR="*"
+	elif [ "${PG_BIND_ADDRESS}" = "127.0.0.1" ] || [ "${PG_BIND_ADDRESS}" = "localhost" ]; then
+		LISTEN_ADDR="127.0.0.1"
+	else
+		LISTEN_ADDR="127.0.0.1,${PG_BIND_ADDRESS}"
+	fi
 
 	if [ ! -f "${DATADIR}/PG_VERSION" ]; then
 		"${RM:-rm}" -rf "${DATADIR:?}"/*
@@ -298,6 +304,7 @@ EOF
 		"${PRINTF:-printf}" "\nhba_file = '%s'\n" "${HBA_FILE}" >> "${CONFIG_FILE}"
 	fi
 }
+
 
 
 apply_permissions() {

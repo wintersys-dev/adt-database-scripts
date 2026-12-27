@@ -3,7 +3,7 @@
 #: Purpose:     Modular Oracle MySQL Server/Client pluggable installer orchestrator (nala + tarball + source)
 #: Author:      Peter Winter
 #: Date:        27/12/2026
-#: Version:     2.0
+#: Version:     2.1
 set -eu
 umask 022
 
@@ -182,6 +182,8 @@ prepare_environment() {
 		"${GETENT}" group "${MYSQL_GROUP}" >/dev/null 2>&1 || "${GROUPADD}" --system "${MYSQL_GROUP}"
 		"${ID:-id}" "${MYSQL_USER}" >/dev/null 2>&1 || "${USERADD}" --system --gid "${MYSQL_GROUP}" --home-dir "${DATADIR}" --shell /usr/sbin/nologin "${MYSQL_USER}"
 		"${MKDIR:-mkdir}" -p "${DATADIR}" /etc/mysql /etc/mysql/mysql.conf.d /var/log/mysql /run/mysqld
+		"${CHOWN:-chown}" -R "${MYSQL_USER}:${MYSQL_GROUP}" "${DATADIR}" /var/log/mysql /run/mysqld
+		"${CHMOD:-chmod}" 750 "${DATADIR}" /var/log/mysql
 	fi
 }
 
@@ -258,6 +260,7 @@ configure_software() {
 	render_template "${TEMPLATE_DIR}/my.cnf.tpl" "${CONFIG_FILE}"
 
 	if [ ! -d "${DATADIR}/mysql" ]; then
+		"${RM:-rm}" -rf "${DATADIR:?}"/*
 		log "Initializing MySQL system database in ${DATADIR}"
 		"${MYSQL_BIN}" --defaults-file="${CONFIG_FILE}" --initialize-insecure --user="${MYSQL_USER}" --basedir="${BASEDIR}" --datadir="${DATADIR}" >/dev/null
 	fi
@@ -319,3 +322,4 @@ if [ "${BUILD_ONLY}" -eq 1 ] || [ "${CLIENT_ONLY}" -eq 1 ]; then
 	exit 0
 fi
 configure_software; apply_permissions; register_services; activate_services; verify_installation
+

@@ -1,0 +1,10 @@
+# Wintersys Agile Deployment Toolkit - PostgreSQL Source ./configure Manifest
+--with-openssl
+--with-systemd
+--with-icu
+--with-lz4
+--with-zstd
+--with-libxml
+--with-libxslt
+--with-uuid=e2fs
+--enable-thread-safety

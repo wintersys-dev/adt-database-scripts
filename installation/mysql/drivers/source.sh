@@ -3,7 +3,7 @@
 #: Purpose:     CMake source compilation driver for Oracle MySQL (with Boost & live progress heartbeat)
 #: Author:      Peter Winter
 #: Date:        27/12/2026
-#: Version:     1.0
+#: Version:     1.1
 #: Requires:    build-essential cmake ninja-build bison wget ca-certificates pkg-config libssl-dev libncurses-dev zlib1g-dev libsystemd-dev libtirpc-dev rpcsvc-proto
 
 MYSQL_MANIFEST_BUILD="${MYSQL_MANIFEST_BUILD:-${MANIFEST_DIR}/mysql_cmake.manifest}"
@@ -12,8 +12,8 @@ MYSQL_CURRENT_LINK="/opt/mysql/current"
 
 driver_check_dependencies() {
 	[ -n "${MYSQL_VERSION}" ] && [ "${MYSQL_VERSION}" != "auto" ] \
-		|| die "--version X.Y.Z is required for --driver source (e.g. 8.4.4)"
-	case "${MYSQL_VERSION}" in *.*.*) ;; *) die "Full X.Y.Z version required for --driver source (got: ${MYSQL_VERSION})" ;; esac
+		|| die "--version is required for --driver source (e.g. 26.10.0.1 or 8.4.4)"
+	case "${MYSQL_VERSION}" in *.*.*) ;; *) die "Full version required for --driver source (got: ${MYSQL_VERSION})" ;; esac
 	[ -r "${MYSQL_MANIFEST_BUILD}" ] || die "Missing CMake manifest: ${MYSQL_MANIFEST_BUILD}"
 
 	for CMD in "${WGET:-wget}" cmake ninja "${NPROC}" "${AWK:-awk}" "${SED:-sed}" "${TAIL:-tail}" "${WC:-wc}" "${LN:-ln}" "${MKDIR:-mkdir}" "${CHOWN:-chown}" "${CHMOD:-chmod}"; do
@@ -32,7 +32,7 @@ driver_acquire_software() {
 	SUB="dev"
 	DOM="mysql"
 	TLD="com"
-	TARBALL="mysql-boost-${MYSQL_VERSION}.tar.gz"
+	TARBALL="mysql-${MYSQL_VERSION}.tar.gz"
 	DL_URL="${PROTO}${SUB}.${DOM}.${TLD}/get/Downloads/MySQL-${MAJOR_MINOR}/${TARBALL}"
 
 	log "Downloading ${TARBALL}"
@@ -50,7 +50,7 @@ driver_install_software() {
 	RELEASE_DIR="${MYSQL_RELEASES_DIR}/mysql-${MYSQL_VERSION}"
 	BUILD_DIR="${TMP}/cmake-build"
 	BUILD_LOG="${TMP}/mysql-build.log"
-	"${MKDIR:-mkdir}" -p "${RELEASE_DIR}" "${BUILD_DIR}"
+	"${MKDIR:-mkdir}" -p "${RELEASE_DIR}" "${BUILD_DIR}" "${TMP}/boost"
 
 	BUILD_JOBS="$("${NPROC}" 2>/dev/null || "${PRINTF:-printf}" '1')"
 	CLIENT_FLAG=""
@@ -65,7 +65,8 @@ driver_install_software() {
 			-DMYSQL_DATADIR="${DATADIR}" \
 			-DMYSQL_UNIX_ADDR=/run/mysqld/mysqld.sock \
 			-DSYSCONFDIR=/etc/mysql \
-			-DWITH_BOOST="${SRC_DIR}/boost" \
+			-DDOWNLOAD_BOOST=1 \
+			-DWITH_BOOST="${TMP}/boost" \
 			${CLIENT_FLAG}
 
 		while IFS= read -r LINE || [ -n "${LINE}" ]; do
@@ -129,5 +130,6 @@ WantedBy=multi-user.target
 EOF
 	"${CHMOD:-chmod}" 644 "${UNIT}"
 }
+
 
 

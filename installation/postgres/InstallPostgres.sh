@@ -301,6 +301,15 @@ configure_software() {
 		"${SU}" - "${PG_USER}" -c "\"${INITDB_BIN}\" -D \"${DATADIR}\" --encoding=UTF8 --locale=\"${PG_LOCALE}\" --auth-local=peer --auth-host=scram-sha-256" >/dev/null
 	fi
 
+	if [ ! -f "${DATADIR}/server.crt" ] && command -v openssl >/dev/null 2>&1; then
+		openssl req -new -x509 -days 3650 -nodes -subj "/CN=postgres" \
+			-keyout "${DATADIR}/server.key" \
+			-out "${DATADIR}/server.crt" >/dev/null 2>&1
+		"${CHOWN:-chown}" "${PG_USER}:${PG_GROUP}" "${DATADIR}/server.key" "${DATADIR}/server.crt"
+		"${CHMOD:-chmod}" 600 "${DATADIR}/server.key"
+		"${CHMOD:-chmod}" 644 "${DATADIR}/server.crt"
+	fi
+
 	log "Writing PostgreSQL configuration (${CONFIG_FILE} & ${HBA_FILE})"
 	render_template "${TEMPLATE_DIR}/postgresql.conf.tpl" "${CONFIG_FILE}"
 	render_template "${TEMPLATE_DIR}/pg_hba.conf.tpl" "${HBA_FILE}"
@@ -319,8 +328,6 @@ EOF
 		"${PRINTF:-printf}" "\nhba_file = '%s'\n" "${HBA_FILE}" >> "${CONFIG_FILE}"
 	fi
 }
-
-
 
 apply_permissions() {
 	"${CHOWN:-chown}" -R "${PG_USER}:${PG_GROUP}" "${DATADIR}" "${CONFIG_DIR}" /var/log/postgresql /var/run/postgresql

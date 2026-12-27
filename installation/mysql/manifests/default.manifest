@@ -1,0 +1,8 @@
+# Oracle MySQL Server Defaults & Auto-Tuning Manifest
+MYSQL_VERSION=auto
+MYSQL_PORT=3306
+MYSQL_BIND_ADDRESS=0.0.0.0
+MYSQL_DATADIR=/var/lib/mysql
+MYSQL_USER=mysql
+MYSQL_GROUP=mysql
+MYSQL_SERVER_ID=1

@@ -280,16 +280,16 @@ register_services() {
 }
 
 activate_services() {
-	log "Starting MySQL service"
-	if ! "${RUN_SERVICE_COMMAND}" mysql restart; then
-		"${JOURNALCTL}" -u mysql.service -n 50 --no-pager >&2 || true
-		die "MySQL failed to start."
-	fi
+        log "Starting MySQL service"
+        if ! "${RUN_SERVICE_COMMAND}" mysql restart; then
+                "${JOURNALCTL}" -u mysql.service -n 50 --no-pager >&2 || true
+                die "MySQL failed to start."
+        fi
 
-	log "Hardening initial MySQL installation"
-	CLIENT_BIN="$(command -v mysql 2>/dev/null || "${PRINTF:-printf}" '/usr/bin/mysql')"
-	"${CLIENT_BIN}" -u root --protocol=socket <<EOF
-INSTALL PLUGIN auth_socket SONAME 'auth_socket.so';
+        log "Hardening initial MySQL installation"
+        CLIENT_BIN="$(command -v mysql 2>/dev/null || "${PRINTF:-printf}" '/usr/bin/mysql')"
+        "${CLIENT_BIN}" -u root --protocol=socket -e "INSTALL PLUGIN auth_socket SONAME 'auth_socket.so';" >/dev/null 2>&1 || true
+        "${CLIENT_BIN}" -u root --protocol=socket <<EOF
 ALTER USER 'root'@'localhost' IDENTIFIED WITH auth_socket;
 DELETE FROM mysql.user WHERE User='';
 DELETE FROM mysql.user WHERE User='root' AND Host NOT IN ('localhost', '127.0.0.1', '::1');
@@ -298,10 +298,10 @@ DELETE FROM mysql.db WHERE Db='test' OR Db='test\_%';
 FLUSH PRIVILEGES;
 EOF
 
-	if [ -n "${ROOT_PASSWORD}" ]; then
-		ESC_PASS="$("${PRINTF:-printf}" '%s' "${ROOT_PASSWORD}" | "${SED:-sed}" "s/'/''/g")"
-		"${CLIENT_BIN}" -u root --protocol=socket -e "ALTER USER 'root'@'localhost' IDENTIFIED WITH caching_sha2_password BY '${ESC_PASS}'; FLUSH PRIVILEGES;"
-	fi
+        if [ -n "${ROOT_PASSWORD}" ]; then
+                ESC_PASS="$("${PRINTF:-printf}" '%s' "${ROOT_PASSWORD}" | "${SED:-sed}" "s/'/''/g")"
+                "${CLIENT_BIN}" -u root --protocol=socket -e "ALTER USER 'root'@'localhost' IDENTIFIED WITH caching_sha2_password BY '${ESC_PASS}'; FLUSH PRIVILEGES;"
+        fi
 }
 
 verify_installation() {

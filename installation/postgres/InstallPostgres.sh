@@ -3,7 +3,7 @@
 #: Purpose:     Modular PostgreSQL Server/Client pluggable installer orchestrator (nala + source)
 #: Author:      Peter Winter
 #: Date:        27/12/2026
-#: Version:     2.0
+#: Version:     1.0
 set -eu
 umask 022
 
@@ -79,8 +79,8 @@ usage() {
 Usage: $0 [--driver nala|source] [OPTIONS]
   --driver DRIVER         nala or source (default: nala)
   --manifest PATH         Manifest file (default: manifests/default.manifest)
-  --version VERSION       auto / major (16, 17, 18) for nala, or X.Y (e.g. 17.4) for source
-  --port PORT             TCP port (default: 5432)
+  --version VERSION       auto / major (17, 18) for nala, or X.Y (e.g. 18.7) for source
+  --port PORT             TCP port (default: DBPORT from runtime/database_configuration_settings.dat or 5432)
   --bind-address IP       Listen address (default: 0.0.0.0 -> * in postgresql.conf)
   --datadir PATH          Data directory (default: /var/lib/postgresql/data)
   --password PASS         Optional password for postgres superuser
@@ -114,8 +114,8 @@ load_manifest_defaults() {
 	DB_CONF="${HOME}/runtime/database_configuration_settings.dat"
 	if [ -r "${DB_CONF}" ]; then
 		while IFS= read -r LINE || [ -n "${LINE}" ]; do
-			case "${LINE}" in ""|\#*|*:*) ;; *) continue ;; esac
 			case "${LINE}" in ""|\#*) continue ;; esac
+			case "${LINE}" in *:*) ;; *) continue ;; esac
 			KEY="${LINE%%:*}"
 			VAL="${LINE#*:}"
 			VAL="${VAL#\"}" ; VAL="${VAL%\"}"
@@ -161,12 +161,11 @@ validate_arguments() {
 		[ -r "${TEMPLATE_DIR}/pg_hba.conf.tpl" ] || die "Missing template: ${TEMPLATE_DIR}/pg_hba.conf.tpl"
 	fi
 	case "${PG_PORT}" in ""|*[!0-9]*|0*) die "Invalid port: ${PG_PORT}" ;; esac
-
 	if [ "${#PG_PORT}" -gt 5 ] || [ "${PG_PORT}" -gt 65535 ]; then
 		die "Port out of range"
 	fi
-
 }
+
 check_environment() {
 	[ "$("${ID:-id}" -u)" -eq 0 ] || die "Run as root."
 	ARCH="$("${UNAME}" -m)"
@@ -351,7 +350,7 @@ activate_services() {
 
 	if [ -n "${POSTGRES_PASSWORD}" ]; then
 		ESC_PASS="$("${PRINTF:-printf}" '%s' "${POSTGRES_PASSWORD}" | "${SED:-sed}" "s/'/''/g")"
-		"${SU}" - "${PG_USER}" -c "\"${PSQL_BIN}\" -p \"${PG_PORT}\" -c \"ALTER USER postgres WITH PASSWORD '${ESC_PASS}';\"" >/dev/null
+		"${SU}" - "${PG_USER}" -c "\"${PSQL_BIN}\" -h /var/run/postgresql -p \"${PG_PORT}\" -c \"ALTER USER postgres WITH PASSWORD '${ESC_PASS}';\"" >/dev/null
 	fi
 }
 
@@ -359,7 +358,7 @@ verify_installation() {
 	log "Verifying PostgreSQL installation"
 	"${POSTGRES_BIN}" --version
 	"${RUN_SERVICE_COMMAND}" "${SERVICE_NAME}" is-active >/dev/null 2>&1 || die "${SERVICE_NAME} service is not active."
-	"${SU}" - "${PG_USER}" -c "\"${PSQL_BIN}\" -p \"${PG_PORT}\" -c \"SELECT version(), current_setting('shared_buffers') AS shared_buffers, current_setting('max_connections') AS max_connections;\""
+	"${SU}" - "${PG_USER}" -c "\"${PSQL_BIN}\" -h /var/run/postgresql -p \"${PG_PORT}\" -c \"SELECT version(), current_setting('shared_buffers') AS shared_buffers, current_setting('max_connections') AS max_connections;\""
 }
 
 trap cleanup EXIT
@@ -372,6 +371,7 @@ if [ "${BUILD_ONLY}" -eq 1 ] || [ "${CLIENT_ONLY}" -eq 1 ]; then
 	exit 0
 fi
 configure_software; apply_permissions; register_services; activate_services; verify_installation
+
 
 
 

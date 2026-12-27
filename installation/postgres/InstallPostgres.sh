@@ -114,9 +114,10 @@ load_manifest_defaults() {
 	DB_CONF="${HOME}/runtime/database_configuration_settings.dat"
 	if [ -r "${DB_CONF}" ]; then
 		while IFS= read -r LINE || [ -n "${LINE}" ]; do
+			case "${LINE}" in ""|\#*|*:*) ;; *) continue ;; esac
 			case "${LINE}" in ""|\#*) continue ;; esac
-			KEY="${LINE%%=*}"
-			VAL="${LINE#*=}"
+			KEY="${LINE%%:*}"
+			VAL="${LINE#*:}"
 			VAL="${VAL#\"}" ; VAL="${VAL%\"}"
 			VAL="${VAL#\'}" ; VAL="${VAL%\'}"
 			case "${KEY}" in
@@ -125,7 +126,6 @@ load_manifest_defaults() {
 		done < "${DB_CONF}"
 	fi
 }
-
 
 validate_arguments() {
 	for ARG in "$@"; do

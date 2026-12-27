@@ -1,0 +1,8 @@
+# PostgreSQL Server Defaults & Auto-Tuning Manifest
+PG_VERSION=auto
+PG_PORT=5432
+PG_BIND_ADDRESS=0.0.0.0
+PG_DATADIR=/var/lib/postgresql/data
+PG_USER=postgres
+PG_GROUP=postgres
+PG_LOCALE=C.UTF-8

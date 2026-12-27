@@ -3,7 +3,7 @@
 #: Purpose:     APT/Nala binary package driver for Oracle MySQL Server & Client
 #: Author:      Peter Winter
 #: Date:        27/12/2026
-#: Version:     1.0
+#: Version:     1.1
 #: Requires:    ca-certificates wget gnupg lsb-release
 
 driver_check_dependencies() {
@@ -68,7 +68,8 @@ EOF
 driver_install_software() {
 	if [ "${CLIENT_ONLY}" -eq 1 ]; then
 		log "Installing mysql-client via nala"
-		if apt-cache show mysql-client >/dev/null 2>&1; then
+		if apt-cache show mysql-client >/dev/null 2>&1 \
+			&& ! apt-cache policy mysql-client 2>/dev/null | "${GREP:-grep}" -q 'Candidate: (none)'; then
 			CLIENT_PKG="mysql-client"
 		else
 			CLIENT_PKG="default-mysql-client"
@@ -78,8 +79,10 @@ driver_install_software() {
 		return 0
 	fi
 
-	apt-cache show mysql-server >/dev/null 2>&1 \
-		|| die "No native mysql-server package in ${DISTRO_ID:-OS} repo (use --driver tarball or --driver source)"
+	if ! apt-cache show mysql-server >/dev/null 2>&1 \
+		|| apt-cache policy mysql-server 2>/dev/null | "${GREP:-grep}" -q 'Candidate: (none)'; then
+		die "No native mysql-server package in this OS repository (Debian ships MariaDB natively; use --driver tarball --version 8.4.4 or --driver source on Debian, or --driver nala on Ubuntu)"
+	fi
 
 	log "Installing mysql-server and mysql-client via nala"
 	DEBIAN_FRONTEND=noninteractive "${NALA_WRAPPER}" install --no-install-recommends -o DPkg::Options::="--force-unsafe-io" -o DPkg::Options::="--force-confmiss" -y mysql-server mysql-client \

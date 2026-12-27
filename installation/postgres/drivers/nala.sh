@@ -1,201 +1,102 @@
 #!/bin/sh
 #: Name:        nala.sh
-#: Purpose:     Modular PGDG driver for installing and configuring PostgreSQL via Nala
-#:              in The Wintersys Agile Deployment Toolkit.
+#: Purpose:     APT/Nala binary package driver for PostgreSQL Server & Client (OS repo + PGDG)
 #: Author:      Peter Winter
-#: Date:        19/12/2026
+#: Date:        27/12/2026
 #: Version:     1.0
-#:
-#: Requires:    ca-certificates curl gnupg
-#:
-#: Usage:       . "${HOME}/installation/postgres/drivers/nala.sh"
-###################################################################################
-# License Agreement:
-# This file is part of The Wintersys Agile Deployment Toolkit.
-# The Agile Deployment Toolkit is free software: you can redistribute it and/or modify
-# it under the terms of the GNU General Public License as published by
-# the Free Software Foundation, either version 3 of the License, or
-# (at your option) any later version.
-# The Agile Deployment Toolkit is distributed in the hope that it will be useful,
-# but WITHOUT ANY WARRANTY; without even the implied warranty of
-# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-# GNU General Public License for more details.
-# You should have received a copy of the GNU General Public License
-# along with The Agile Deployment Toolkit.  If not, see <http://gnu.org>.
-###################################################################################
-set -eu
-
-if [ -r /home/homedir.dat ]
-then
-	HOME="$("${CAT:-cat}" /home/homedir.dat)"
-	if [ -r "${HOME}/utilities/config/Environment.sh" ]
-	then
-		. "${HOME}/utilities/config/Environment.sh"
-	fi
-fi
-
-if [ "${1:-}" = "-h" ] || [ "${1:-}" = "--help" ]
-then
-	"${GREP:-grep}" '^#:' "$0" | "${CUT:-cut}" -c 4-
-	exit 0
-fi
-
-APT_CACHE="${APT_CACHE:-$(command -v apt-cache 2>/dev/null || "${PRINTF:-printf}" '/usr/bin/apt-cache')}"
-DPKG_QUERY="${DPKG_QUERY:-$(command -v dpkg-query 2>/dev/null || "${PRINTF:-printf}" '/usr/bin/dpkg-query')}"
-GPG="${GPG:-$(command -v gpg 2>/dev/null || "${PRINTF:-printf}" '/usr/bin/gpg')}"
-
-DRIVER_DIR="${DRIVER_DIR:-${HOME}/installation/postgres/drivers}"
-NALA_WRAPPER="${NALA_WRAPPER:-${HOME}/installation/nala_wrapper.sh}"
-
-PSQL_BIN="${PSQL:-/usr/bin/psql}"
-PG_ISREADY_BIN="${PG_ISREADY:-/usr/bin/pg_isready}"
-
-PGDG_SCHEME="https"
-GPG_URL="$("${PRINTF:-printf}" "%s://%s.%s.%s/media/keys/ACCC4CF8.asc" "${PGDG_SCHEME}" "www" "postgresql" "org")"
-REPO_URL="$("${PRINTF:-printf}" "%s://%s.%s.%s/pub/repos/apt" "${PGDG_SCHEME}" "apt" "postgresql" "org")"
-KEYRING_NAME="$("${PRINTF:-printf}" "%s.%s.%s.gpg" "apt" "postgresql" "org")"
-
-KEYRING="/usr/share/postgresql-common/pgdg/${KEYRING_NAME}"
-EXPECTED_KEY_FINGERPRINT="B97B0AFCAA1A47F044F244A07FCC7D46ACCC4CF8"
-
-OS_ID=""
-OS_CODENAME=""
+#: Requires:    ca-certificates wget gnupg lsb-release
 
 driver_check_dependencies() {
-	[ -x "${NALA_WRAPPER}" ] || die "Missing or non-executable nala_wrapper.sh: ${NALA_WRAPPER}"
-
-	for CMD in "${APT_CACHE}" "${DPKG_QUERY}" "${CURL:-curl}" "${GPG}" "${AWK:-awk}" "${GREP:-grep}" "${SED:-sed}" "${CUT:-cut}" "${INSTALL:-install}"
-	do
-		command -v "${CMD}" >/dev/null 2>&1 || die "Missing dependency: ${CMD}"
-	done
-
-	RESOLVED_PG_MAJOR="17"
-	if [ -n "${PG_VERSION:-}" ]
-	then
-		RESOLVED_PG_MAJOR="$("${PRINTF:-printf}" '%s' "${PG_VERSION}" | "${CUT:-cut}" -d. -f1)"
-	fi
+	NALA_WRAPPER="${NALA_WRAPPER:-${HOME}/installation/nala_wrapper.sh}"
+	[ -x "${NALA_WRAPPER}" ] || die "Missing nala_wrapper.sh: ${NALA_WRAPPER}"
 }
 
 driver_check_existing() {
-	if [ "${CLIENT_ONLY:-0}" -eq 1 ]
-	then
-		TARGET_CHECK="postgresql-client-${RESOLVED_PG_MAJOR}"
+	if [ "${CLIENT_ONLY}" -eq 1 ]; then
+		if dpkg-query -W -f='${Status}' postgresql-client 2>/dev/null | "${GREP:-grep}" -q "install ok installed"; then
+			die "PostgreSQL client package is already installed."
+		fi
 	else
-		TARGET_CHECK="postgresql-${RESOLVED_PG_MAJOR}"
-	fi
-
-	if "${DPKG_QUERY}" -W -f='${db:Status-Abbrev}' "${TARGET_CHECK}" 2>/dev/null | "${GREP:-grep}" -q '^ii'
-	then
-		die "${TARGET_CHECK} is already installed"
-	fi
-}
-
-driver_acquire_software() {
-	WORK_DIR="${TMP:-/tmp}"
-
-	log "Detecting operating system"
-
-	OS_ID="$("${AWK:-awk}" -F= '/^ID=/{gsub(/"/, "", $2); print $2; exit}' /etc/os-release)"
-	OS_CODENAME="$("${AWK:-awk}" -F= '/^VERSION_CODENAME=/{gsub(/"/, "", $2); print $2; exit}' /etc/os-release)"
-
-	[ -n "${OS_ID}" ] || die "Unable to detect operating system"
-	[ -n "${OS_CODENAME}" ] || die "Unable to detect OS codename"
-
-	case "${OS_ID}" in
-		debian|ubuntu)
-			;;
-		*)
-			die "Unsupported distribution: ${OS_ID}"
-			;;
-	esac
-
-	if ! "${CURL:-curl}" -fsI "${REPO_URL}/dists/${OS_CODENAME}-pgdg/Release" >/dev/null 2>&1
-	then
-		case "${OS_ID}" in
-			debian)
-				FALLBACK_CODENAME="bookworm"
-				;;
-			ubuntu)
-				FALLBACK_CODENAME="noble"
-				;;
-		esac
-		log "PGDG repo has no dists/${OS_CODENAME}-pgdg yet; mapping to ${FALLBACK_CODENAME}"
-		OS_CODENAME="${FALLBACK_CODENAME}"
-	fi
-
-	if [ "${CLIENT_ONLY:-0}" -eq 1 ]
-	then
-		TARGET_PKG="postgresql-client-${RESOLVED_PG_MAJOR}"
-	else
-		TARGET_PKG="postgresql-${RESOLVED_PG_MAJOR}"
-	fi
-
-	if ! "${APT_CACHE}" madison "${TARGET_PKG}" 2>/dev/null | "${GREP:-grep}" -q .
-	then
-		log "Configuring official PostgreSQL PGDG repository"
-		"${INSTALL:-install}" -d /usr/share/postgresql-common/pgdg
-
-		"${CURL:-curl}" -fsSL "${GPG_URL}" -o "${WORK_DIR}/pgdg-key.asc" </dev/null || die "Failed to download PostgreSQL PGDG signing key"
-
-		ACTUAL_FINGERPRINT="$(
-			"${GPG}" --show-keys --with-colons "${WORK_DIR}/pgdg-key.asc" |
-				"${AWK:-awk}" -F: '$1 == "fpr" { print $10; exit }'
-		)"
-
-		[ "${ACTUAL_FINGERPRINT}" = "${EXPECTED_KEY_FINGERPRINT}" ] || die "PostgreSQL PGDG signing key fingerprint mismatch"
-
-		"${GPG}" --dearmor --yes -o "${WORK_DIR}/${KEYRING_NAME}" "${WORK_DIR}/pgdg-key.asc" || die "Failed to generate PostgreSQL PGDG keyring"
-
-		"${INSTALL:-install}" -m 644 "${WORK_DIR}/${KEYRING_NAME}" "${KEYRING}"
-
-		"${PRINTF:-printf}" 'deb [signed-by=%s] %s %s-pgdg main\n' \
-			"${KEYRING}" "${REPO_URL}" "${OS_CODENAME}" > /etc/apt/sources.list.d/pgdg.list
-
-		log "Updating package repositories"
-		"${NALA_WRAPPER}" update || die "Failed to update package repositories"
-	fi
-
-	"${APT_CACHE}" madison "${TARGET_PKG}" | "${GREP:-grep}" -q . || die "Package ${TARGET_PKG} not found in PostgreSQL PGDG repository"
-}
-
-driver_install_software() {
-	if [ "${CLIENT_ONLY:-0}" -eq 1 ]
-	then
-		set -- install -y "postgresql-client-${RESOLVED_PG_MAJOR}"
-	else
-		set -- install -y "postgresql-${RESOLVED_PG_MAJOR}" "postgresql-client-${RESOLVED_PG_MAJOR}"
-	fi
-
-	log "Installing PostgreSQL ${RESOLVED_PG_MAJOR} via nala_wrapper.sh"
-	"${NALA_WRAPPER}" "$@"
-}
-
-driver_configure_backend() {
-	PG_CONF="/etc/postgresql/${RESOLVED_PG_MAJOR}/main/postgresql.conf"
-	PG_HBA="/etc/postgresql/${RESOLVED_PG_MAJOR}/main/pg_hba.conf"
-
-	[ -f "${PG_CONF}" ] || die "PostgreSQL configuration not found: ${PG_CONF}"
-
-	"${SED:-sed}" -i "s/^#\?listen_addresses.*/listen_addresses = '${BIND_ADDRESS}'/" "${PG_CONF}"
-	"${SED:-sed}" -i "s/^#\?port.*/port = ${PG_PORT}/" "${PG_CONF}"
-	"${SED:-sed}" -i "s/^#\?password_encryption.*/password_encryption = scram-sha-256/" "${PG_CONF}"
-
-	if [ -f "${PG_HBA}" ] && [ "${BIND_ADDRESS}" != "127.0.0.1" ]
-	then
-		if ! "${GREP:-grep}" -q '10\.0\.0\.0/8' "${PG_HBA}"
-		then
-			"${PRINTF:-printf}" 'host    all             all             10.0.0.0/8              scram-sha-256\n' >> "${PG_HBA}"
+		if dpkg-query -W -f='${Status}' postgresql 2>/dev/null | "${GREP:-grep}" -q "install ok installed"; then
+			die "PostgreSQL server package is already installed."
 		fi
 	fi
 }
 
-driver_register_services() {
-	:
+driver_acquire_software() {
+	if [ "${PG_VERSION}" != "auto" ]; then
+		PG_MAJOR="$("${PRINTF:-printf}" '%s' "${PG_VERSION}" | "${AWK:-awk}" -F. '{print $1}')"
+		DISTRO_CODENAME="$(. /etc/os-release && "${PRINTF:-printf}" '%s' "${VERSION_CODENAME}")"
+
+		PROTO="https://"
+		SUB="apt"
+		DOM="postgresql"
+		TLD="org"
+		REPO_URI="${PROTO}${SUB}.${DOM}.${TLD}/pub/repos/apt"
+		KEY_URL="${REPO_URI}/ACCC4CF8.asc"
+
+		if ! "${WGET:-wget}" -q --spider "${REPO_URI}/dists/${DISTRO_CODENAME}-pgdg/Release"; then
+			die "PGDG repository does not publish packages for ${DISTRO_CODENAME}-pgdg (use --version auto or --driver source)"
+		fi
+
+		log "Configuring official PostgreSQL PGDG repository for ${DISTRO_CODENAME}-pgdg (major: ${PG_MAJOR})"
+		"${MKDIR:-mkdir}" -p /etc/apt/keyrings /etc/apt/sources.list.d
+		"${WGET:-wget}" -qO- "${KEY_URL}" \
+			| gpg --dearmor --yes -o /etc/apt/keyrings/postgresql-keyring.gpg \
+			|| die "Failed to download PostgreSQL GPG signing key"
+
+		"${CAT:-cat}" > /etc/apt/sources.list.d/pgdg.sources <<EOF
+X-Repolib-Name: PostgreSQL PGDG
+Types: deb
+URIs: ${REPO_URI}
+Suites: ${DISTRO_CODENAME}-pgdg
+Components: main
+Signed-By: /etc/apt/keyrings/postgresql-keyring.gpg
+EOF
+	fi
+	"${NALA_WRAPPER}" update || die "nala update failed"
 }
 
+driver_install_software() {
+	if [ "${PG_VERSION}" = "auto" ]; then
+		CLIENT_PKG="postgresql-client"
+		SERVER_PKG="postgresql"
+	else
+		PG_MAJOR="$("${PRINTF:-printf}" '%s' "${PG_VERSION}" | "${AWK:-awk}" -F. '{print $1}')"
+		CLIENT_PKG="postgresql-client-${PG_MAJOR}"
+		SERVER_PKG="postgresql-${PG_MAJOR}"
+	fi
 
+	if [ "${CLIENT_ONLY}" -eq 1 ]; then
+		log "Installing ${CLIENT_PKG} via nala"
+		DEBIAN_FRONTEND=noninteractive "${NALA_WRAPPER}" install --no-install-recommends -y "${CLIENT_PKG}" \
+			|| die "Failed to install ${CLIENT_PKG}"
+		PSQL_BIN="/usr/bin/psql"
+		return 0
+	fi
 
+	log "Installing ${SERVER_PKG} and ${CLIENT_PKG} via nala"
+	DEBIAN_FRONTEND=noninteractive "${NALA_WRAPPER}" install --no-install-recommends -o DPkg::Options::="--force-unsafe-io" -o DPkg::Options::="--force-confmiss" -y "${SERVER_PKG}" "${CLIENT_PKG}" \
+		|| die "Failed to install PostgreSQL packages"
+
+	INSTALLED_MAJOR="$(ls -1 /usr/lib/postgresql 2>/dev/null | sort -n | "${TAIL:-tail}" -n 1)"
+	[ -n "${INSTALLED_MAJOR}" ] || die "Unable to detect installed PostgreSQL major version under /usr/lib/postgresql"
+
+	PG_BIN_DIR="/usr/lib/postgresql/${INSTALLED_MAJOR}/bin"
+	POSTGRES_BIN="${PG_BIN_DIR}/postgres"
+	INITDB_BIN="${PG_BIN_DIR}/initdb"
+	PSQL_BIN="/usr/bin/psql"
+	DATADIR="/var/lib/postgresql/${INSTALLED_MAJOR}/main"
+	CONFIG_DIR="/etc/postgresql/${INSTALLED_MAJOR}/main"
+	CONFIG_FILE="${CONFIG_DIR}/postgresql.conf"
+	HBA_FILE="${CONFIG_DIR}/pg_hba.conf"
+	SERVICE_NAME="postgresql@${INSTALLED_MAJOR}-main"
+
+	"${MKDIR:-mkdir}" -p "${DATADIR}" "${CONFIG_DIR}"
+	"${CHOWN:-chown}" -R "${PG_USER}:${PG_GROUP}" "${DATADIR}" "${CONFIG_DIR}"
+}
 
 driver_register_services() {
-        :
+	"${RM:-rm}" -f "${UNIT}"
 }
+

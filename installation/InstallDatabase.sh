@@ -98,7 +98,7 @@ then
 	run_database_installer "${HOME}/installation/mysql/database.conf" "${CLIENT_MODE}"
 elif [ "$("${check_config_value_script}" DATABASEINSTALLATIONTYPE:Postgres || true)" = "1" ]
 then
-	run_database_installer "${HOME}/installation/postgresql/database.conf" "${CLIENT_MODE}"
+	run_database_installer "${HOME}/installation/postgres/database.conf" "${CLIENT_MODE}"
 else
 	"${PRINTF:-printf}" "No database engine selected; skipping database installation.\n"
 fi

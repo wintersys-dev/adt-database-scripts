@@ -284,10 +284,21 @@ configure_software() {
 	render_template "${TEMPLATE_DIR}/postgresql.conf.tpl" "${CONFIG_FILE}"
 	render_template "${TEMPLATE_DIR}/pg_hba.conf.tpl" "${HBA_FILE}"
 
-	if ! "${GREP:-grep}" -q "^hba_file" "${CONFIG_FILE}"; then
+	if [ "${DRIVER}" = "nala" ]; then
+		[ -f "${CONFIG_DIR}/pg_ident.conf" ] || "${TOUCH:-touch}" "${CONFIG_DIR}/pg_ident.conf"
+		"${CAT:-cat}" >> "${CONFIG_FILE}" <<EOF
+
+# Debian/Ubuntu pg_ctlcluster required cluster paths
+data_directory = '${DATADIR}'
+hba_file = '${HBA_FILE}'
+ident_file = '${CONFIG_DIR}/pg_ident.conf'
+external_pid_file = '/var/run/postgresql/${INSTALLED_MAJOR}-main.pid'
+EOF
+	else
 		"${PRINTF:-printf}" "\nhba_file = '%s'\n" "${HBA_FILE}" >> "${CONFIG_FILE}"
 	fi
 }
+
 
 apply_permissions() {
 	"${CHOWN:-chown}" -R "${PG_USER}:${PG_GROUP}" "${DATADIR}" "${CONFIG_DIR}" /var/log/postgresql /var/run/postgresql

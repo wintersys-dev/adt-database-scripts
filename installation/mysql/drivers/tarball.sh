@@ -61,6 +61,11 @@ driver_install_software() {
 	EXTRACTED_DIR="${TMP}/mysql-${MYSQL_VERSION}-linux-glibc2.28-${TAR_ARCH}"
 	[ -d "${EXTRACTED_DIR}" ] || die "Extracted tarball directory not found: ${EXTRACTED_DIR}"
 
+	LIBDIR="/usr/lib/${ARCH}-linux-gnu"
+	if [ ! -e "${LIBDIR}/libaio.so.1" ] && [ -e "${LIBDIR}/libaio.so.1t64" ]; then
+		"${LN:-ln}" -sfn "${LIBDIR}/libaio.so.1t64" "${LIBDIR}/libaio.so.1"
+	fi
+
 	RELEASE_DIR="${MYSQL_RELEASES_DIR}/mysql-${MYSQL_VERSION}"
 	"${MKDIR:-mkdir}" -p "${MYSQL_RELEASES_DIR}"
 	"${MV:-mv}" "${EXTRACTED_DIR}" "${RELEASE_DIR}"
@@ -78,6 +83,7 @@ driver_install_software() {
 	"${PRINTF:-printf}" '%s/lib\n' "${MYSQL_CURRENT_LINK}" > /etc/ld.so.conf.d/mysql.conf
 	ldconfig
 }
+
 
 driver_register_services() {
 	"${CAT:-cat}" > "${UNIT}" <<EOF

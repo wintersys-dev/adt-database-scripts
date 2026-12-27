@@ -1,252 +1,97 @@
 #!/bin/sh
 #: Name:        nala.sh
-#: Purpose:     Modular Oracle MySQL APT driver for installing and configuring MySQL
-#:              via Nala in The Wintersys Agile Deployment Toolkit.
+#: Purpose:     APT/Nala binary package driver for Oracle MySQL Server & Client
 #: Author:      Peter Winter
-#: Date:        19/12/2026
+#: Date:        27/12/2026
 #: Version:     1.0
-#:
-#: Requires:    ca-certificates curl gnupg debconf
-#:
-#: Usage:       . "${HOME}/installation/mysql/drivers/nala.sh"
-###################################################################################
-# License Agreement:
-# This file is part of The Wintersys Agile Deployment Toolkit.
-# The Agile Deployment Toolkit is free software: you can redistribute it and/or modify
-# it under the terms of the GNU General Public License as published by
-# the Free Software Foundation, either version 3 of the License, or
-# (at your option) any later version.
-# The Agile Deployment Toolkit is distributed in the hope that it will be useful,
-# but WITHOUT ANY WARRANTY; without even the implied warranty of
-# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-# GNU General Public License for more details.
-# You should have received a copy of the GNU General Public License
-# along with The Agile Deployment Toolkit.  If not, see <http://gnu.org>.
-###################################################################################
-set -eu
-
-if [ -r /home/homedir.dat ]
-then
-	HOME="$("${CAT:-cat}" /home/homedir.dat)"
-	if [ -r "${HOME}/utilities/config/Environment.sh" ]
-	then
-		. "${HOME}/utilities/config/Environment.sh"
-	fi
-fi
-
-if [ "${1:-}" = "-h" ] || [ "${1:-}" = "--help" ]
-then
-	"${GREP:-grep}" '^#:' "$0" | "${CUT:-cut}" -c 4-
-	exit 0
-fi
-
-APT_CACHE="${APT_CACHE:-$(command -v apt-cache 2>/dev/null || "${PRINTF:-printf}" '/usr/bin/apt-cache')}"
-DPKG_QUERY="${DPKG_QUERY:-$(command -v dpkg-query 2>/dev/null || "${PRINTF:-printf}" '/usr/bin/dpkg-query')}"
-GPG="${GPG:-$(command -v gpg 2>/dev/null || "${PRINTF:-printf}" '/usr/bin/gpg')}"
-
-DRIVER_DIR="${DRIVER_DIR:-${HOME}/installation/mysql/drivers}"
-NALA_WRAPPER="${NALA_WRAPPER:-${HOME}/installation/nala_wrapper.sh}"
-
-MYSQL_BIN="${MYSQL:-/usr/bin/mysql}"
-MYSQLD_BIN="/usr/sbin/mysqld"
-MYSQLADMIN_BIN="/usr/bin/mysqladmin"
-
-REPO_HOST="$("${PRINTF:-printf}" "%s.%s.%s" "repo" "mysql" "com")"
-GPG_URL="$("${PRINTF:-printf}" "%s://%s/RPM-GPG-KEY-mysql-2025" "https" "${REPO_HOST}")"
-
-KEYRING="/usr/share/keyrings/mysql-archive-keyring.gpg"
-EXPECTED_KEY_FINGERPRINT="BCA43417C3B485DD128EC6D4B7B3B788A8D3785C"
-
-LOOKUP=""
-MAJOR_MINOR=""
-REPO_SERIES=""
-OS_CODENAME=""
-OS_ID=""
-REPO_URL=""
+#: Requires:    ca-certificates wget gnupg lsb-release
 
 driver_check_dependencies() {
-	[ -x "${NALA_WRAPPER}" ] || die "Missing or non-executable nala_wrapper.sh: ${NALA_WRAPPER}"
-
-	for CMD in "${APT_CACHE}" "${DPKG_QUERY}" "${CURL:-curl}" "${GPG}" "${AWK:-awk}" "${GREP:-grep}" "${CUT:-cut}" "${DPKG_SET_SELECTIONS:-debconf-set-selections}" "${MKDIR:-mkdir}" "${INSTALL:-install}"
-	do
-		command -v "${CMD}" >/dev/null 2>&1 || die "Missing dependency: ${CMD}"
-	done
-
-	if [ "${CLIENT_ONLY:-0}" -eq 1 ]
-	then
-		LOOKUP="mysql-community-client"
-	else
-		LOOKUP="mysql-community-server"
-	fi
-
-	MAJOR_MINOR="8.4"
-	if [ -n "${MYSQL_VERSION:-}" ]
-	then
-		MAJOR_MINOR="$("${PRINTF:-printf}" '%s' "${MYSQL_VERSION}" | "${CUT:-cut}" -d. -f1,2)"
-	fi
-
-	case "${MAJOR_MINOR}" in
-		8.0)
-			REPO_SERIES="mysql-8.0"
-			;;
-		8.4|9.7)
-			REPO_SERIES="mysql-${MAJOR_MINOR}-lts"
-			;;
-		*)
-			if [ "${MYSQL_RELEASE_TRACK:-}" = "lts" ]
-			then
-				REPO_SERIES="mysql-${MAJOR_MINOR}-lts"
-			else
-				REPO_SERIES="mysql-innovation"
-			fi
-			;;
-	esac
+	NALA_WRAPPER="${NALA_WRAPPER:-${HOME}/installation/nala_wrapper.sh}"
+	[ -x "${NALA_WRAPPER}" ] || die "Missing nala_wrapper.sh: ${NALA_WRAPPER}"
 }
 
-
 driver_check_existing() {
-	if "${DPKG_QUERY}" -W -f='${db:Status-Abbrev}' "${LOOKUP}" 2>/dev/null | "${GREP:-grep}" -q '^ii'
-	then
-		die "${LOOKUP} is already installed"
+	if [ "${CLIENT_ONLY}" -eq 1 ]; then
+		if dpkg-query -W -f='${Status}' mysql-client 2>/dev/null | "${GREP:-grep}" -q "install ok installed" \
+			|| dpkg-query -W -f='${Status}' default-mysql-client 2>/dev/null | "${GREP:-grep}" -q "install ok installed"; then
+			die "MySQL client package is already installed."
+		fi
+	else
+		if dpkg-query -W -f='${Status}' mysql-server 2>/dev/null | "${GREP:-grep}" -q "install ok installed" \
+			|| dpkg-query -W -f='${Status}' mysql-community-server 2>/dev/null | "${GREP:-grep}" -q "install ok installed"; then
+			die "MySQL server package is already installed."
+		fi
 	fi
 }
 
 driver_acquire_software() {
-	WORK_DIR="${TMP:-/tmp}"
+	if [ "${MYSQL_VERSION}" != "auto" ]; then
+		MAJOR_MINOR="$("${PRINTF:-printf}" '%s' "${MYSQL_VERSION}" | "${AWK:-awk}" -F. '{print $1"."$2}')"
+		DISTRO_ID="$(. /etc/os-release && "${PRINTF:-printf}" '%s' "${ID}")"
+		DISTRO_CODENAME="$(. /etc/os-release && "${PRINTF:-printf}" '%s' "${VERSION_CODENAME}")"
 
-	log "Detecting operating system"
+		PROTO="https://"
+		SUB="repo"
+		DOM="mysql"
+		TLD="com"
+		REPO_BASE="${PROTO}${SUB}.${DOM}.${TLD}/apt/${DISTRO_ID}"
 
-	OS_ID="$("${AWK:-awk}" -F= '/^ID=/{gsub(/"/, "", $2); print $2; exit}' /etc/os-release)"
-	OS_CODENAME="$("${AWK:-awk}" -F= '/^VERSION_CODENAME=/{gsub(/"/, "", $2); print $2; exit}' /etc/os-release)"
+		if ! "${WGET:-wget}" -q --spider "${REPO_BASE}/dists/${DISTRO_CODENAME}/Release"; then
+			die "Oracle MySQL APT repo does not publish packages for ${DISTRO_ID} ${DISTRO_CODENAME} (use --driver tarball or --driver source)"
+		fi
 
-	[ -n "${OS_ID}" ] || die "Unable to detect operating system"
-	[ -n "${OS_CODENAME}" ] || die "Unable to detect OS codename"
+		log "Configuring official Oracle MySQL ${MAJOR_MINOR} APT repository for ${DISTRO_ID} ${DISTRO_CODENAME}"
+		"${MKDIR:-mkdir}" -p /etc/apt/keyrings /etc/apt/sources.list.d
+		"${WGET:-wget}" -qO- "${PROTO}${SUB}.${DOM}.${TLD}/RPM-GPG-KEY-mysql-2023" \
+			| gpg --dearmor --yes -o /etc/apt/keyrings/mysql-keyring.gpg \
+			|| die "Failed to download Oracle MySQL GPG signing key"
 
-	case "${OS_ID}" in
-		debian)
-			REPO_URL="$("${PRINTF:-printf}" "%s://%s/apt/debian/" "http" "${REPO_HOST}")"
-			;;
-		ubuntu)
-			REPO_URL="$("${PRINTF:-printf}" "%s://%s/apt/ubuntu/" "http" "${REPO_HOST}")"
-			;;
-		*)
-			die "Unsupported distribution: ${OS_ID}"
-			;;
-	esac
-
-	if ! "${CURL:-curl}" -fsI "${REPO_URL}dists/${OS_CODENAME}/Release" >/dev/null 2>&1
-	then
-		case "${OS_ID}" in
-			debian)
-				FALLBACK_CODENAME="bookworm"
-				;;
-			ubuntu)
-				FALLBACK_CODENAME="noble"
-				;;
+		case "${MAJOR_MINOR}" in
+			8.0) COMP="mysql-8.0" ;;
+			8.4) COMP="mysql-8.4-lts" ;;
+			*)   COMP="mysql-${MAJOR_MINOR}-innovation" ;;
 		esac
-		log "Oracle repo has no dists/${OS_CODENAME} yet; mapping to ${FALLBACK_CODENAME}"
-		OS_CODENAME="${FALLBACK_CODENAME}"
+
+		"${CAT:-cat}" > /etc/apt/sources.list.d/mysql.sources <<EOF
+X-Repolib-Name: Oracle MySQL
+Types: deb
+URIs: ${REPO_BASE}
+Suites: ${DISTRO_CODENAME}
+Components: mysql-apt-config mysql-tools ${COMP}
+Signed-By: /etc/apt/keyrings/mysql-keyring.gpg
+EOF
 	fi
-
-	if ! "${APT_CACHE}" madison "${LOOKUP}" 2>/dev/null | "${GREP:-grep}" -q "${MYSQL_VERSION:-${MAJOR_MINOR}}"
-	then
-		log "Configuring Oracle MySQL repository"
-		"${MKDIR:-mkdir}" -p /usr/share/keyrings
-
-		"${CURL:-curl}" -fsSL "${GPG_URL}" -o "${WORK_DIR}/mysql-archive-key.asc" </dev/null || die "Failed to download Oracle MySQL signing key"
-
-		ACTUAL_FINGERPRINT="$(
-			"${GPG}" --show-keys --with-colons "${WORK_DIR}/mysql-archive-key.asc" |
-				"${AWK:-awk}" -F: '$1 == "fpr" { print $10; exit }'
-		)"
-
-		[ "${ACTUAL_FINGERPRINT}" = "${EXPECTED_KEY_FINGERPRINT}" ] || die "Oracle MySQL signing key fingerprint mismatch"
-
-		"${GPG}" --dearmor --yes -o "${WORK_DIR}/mysql-archive-keyring.gpg" "${WORK_DIR}/mysql-archive-key.asc" || die "Failed to generate Oracle MySQL keyring"
-
-		"${INSTALL:-install}" -m 644 "${WORK_DIR}/mysql-archive-keyring.gpg" "${KEYRING}"
-
-		"${PRINTF:-printf}" 'deb [signed-by=%s] %s %s %s\n' \
-			"${KEYRING}" "${REPO_URL}" "${OS_CODENAME}" "${REPO_SERIES}" > /etc/apt/sources.list.d/mysql.list
-
-		log "Updating package repositories"
-		"${NALA_WRAPPER}" update || die "Failed to update package repositories"
-	fi
-
-	"${APT_CACHE}" madison "${LOOKUP}" | "${GREP:-grep}" -q . || die "No packages available for ${LOOKUP} in Oracle repository"
+	"${NALA_WRAPPER}" update || die "nala update failed"
 }
 
 driver_install_software() {
-	log "Resolving MySQL package version"
-
-	PKG_VER=""
-
-	if [ -n "${MYSQL_VERSION:-}" ]
-	then
-		PKG_VER="$(
-			"${APT_CACHE}" madison "${LOOKUP}" |
-				"${AWK:-awk}" -F'|' -v v="${MYSQL_VERSION}" '
-				{
-					gsub(/^[ \t]+|[ \t]+$/, "", $2)
-					if (index($2, v "-") == 1) {
-						print $2
-						exit
-					}
-				}
-			'
-		)"
-
-		if [ -z "${PKG_VER}" ]
-		then
-			PKG_VER="$(
-				"${APT_CACHE}" madison "${LOOKUP}" |
-					"${AWK:-awk}" -F'|' -v v="${MAJOR_MINOR}" '
-					{
-						gsub(/^[ \t]+|[ \t]+$/, "", $2)
-						if (index($2, v ".") == 1) {
-							print $2
-							exit
-						}
-					}
-				'
-			)"
-		fi
-
-		[ -n "${PKG_VER}" ] || die "Version ${MYSQL_VERSION} not found in Oracle MySQL repository"
-
-		log "Selected MySQL package version: ${PKG_VER}"
-
-		if [ "${CLIENT_ONLY:-0}" -eq 1 ]
-		then
-			set -- install -y "mysql-community-client=${PKG_VER}"
+	if [ "${CLIENT_ONLY}" -eq 1 ]; then
+		log "Installing mysql-client via nala"
+		if apt-cache show mysql-client >/dev/null 2>&1; then
+			CLIENT_PKG="mysql-client"
 		else
-			set -- install -y "mysql-community-server=${PKG_VER}" "mysql-community-client=${PKG_VER}"
+			CLIENT_PKG="default-mysql-client"
 		fi
-	else
-		if [ "${CLIENT_ONLY:-0}" -eq 1 ]
-		then
-			set -- install -y "mysql-community-client"
-		else
-			set -- install -y "mysql-community-server" "mysql-community-client"
-		fi
+		DEBIAN_FRONTEND=noninteractive "${NALA_WRAPPER}" install --no-install-recommends -y "${CLIENT_PKG}" \
+			|| die "Failed to install ${CLIENT_PKG}"
+		return 0
 	fi
 
-	if [ "${CLIENT_ONLY:-0}" -eq 0 ]
-	then
-		"${PRINTF:-printf}" 'mysql-community-server mysql-community-server/root-pass password \n' | "${DPKG_SET_SELECTIONS:-debconf-set-selections}"
-		"${PRINTF:-printf}" 'mysql-community-server mysql-community-server/re-root-pass password \n' | "${DPKG_SET_SELECTIONS:-debconf-set-selections}"
-	fi
+	apt-cache show mysql-server >/dev/null 2>&1 \
+		|| die "No native mysql-server package in ${DISTRO_ID:-OS} repo (use --driver tarball or --driver source)"
 
-	log "Installing Oracle MySQL via nala_wrapper.sh"
-	"${NALA_WRAPPER}" "$@"
-}
+	log "Installing mysql-server and mysql-client via nala"
+	DEBIAN_FRONTEND=noninteractive "${NALA_WRAPPER}" install --no-install-recommends -o DPkg::Options::="--force-unsafe-io" -o DPkg::Options::="--force-confmiss" -y mysql-server mysql-client \
+		|| die "Failed to install MySQL packages"
 
-driver_configure_backend() {
-	:
+	BASEDIR="/usr"
+	MYSQL_BIN="/usr/sbin/mysqld"
 }
 
 driver_register_services() {
-	:
+	"${RM:-rm}" -f "${UNIT}"
 }
+
 
 

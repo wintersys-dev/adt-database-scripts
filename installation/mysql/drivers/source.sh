@@ -4,7 +4,7 @@
 #: Author:      Peter Winter
 #: Date:        27/12/2026
 #: Version:     1.1
-#: Requires:    build-essential cmake ninja-build bison wget ca-certificates pkg-config libssl-dev libncurses-dev zlib1g-dev libsystemd-dev libtirpc-dev rpcsvc-proto systemd-dev
+#: Requires:    build-essential cmake ninja-build bison wget ca-certificates pkg-config libssl-dev libncurses-dev zlib1g-dev libcurl4-openssl-dev libicu-dev libzstd-dev liblz4-dev libsystemd-dev systemd-dev libudev-dev libtirpc-dev rpcsvc-proto
 
 MYSQL_MANIFEST_BUILD="${MYSQL_MANIFEST_BUILD:-${MANIFEST_DIR}/mysql_cmake.manifest}"
 MYSQL_RELEASES_DIR="/opt/mysql/releases"

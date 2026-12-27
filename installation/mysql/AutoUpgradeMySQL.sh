@@ -1,5 +1,5 @@
 #!/bin/sh
-#: Name:        AutoUpgradeMySQLServer.sh
+#: Name:        AutoUpgradeMySQL.sh
 #: Purpose:     Checks upstream Oracle MySQL releases, performs staged upgrades via
 #:              UpgradeMySQLServer.sh, prunes old releases, and sends email alerts.
 #: Author:      Peter Winter

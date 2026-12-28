@@ -10,6 +10,7 @@ s3cmd
 python3-dateutil 
 shellcheck 
 qemu-utils
+zstd 
 
 
 

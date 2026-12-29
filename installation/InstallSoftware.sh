@@ -39,6 +39,14 @@ then
 	exit 0
 fi
 
+if [ -r /etc/wintersys-installedsoftware.manifest ]; then
+	"${MKDIR:-mkdir}" -p "${HOME}/runtime/installedsoftware"
+	while IFS= read -r MARKER_NAME || [ -n "${MARKER_NAME}" ]; do
+		[ -n "${MARKER_NAME}" ] && "${TOUCH:-touch}" "${HOME}/runtime/installedsoftware/${MARKER_NAME}"
+	done < /etc/wintersys-installedsoftware.manifest
+fi
+
+
 if [ ! -d "${HOME}/logs/installation" ]
 then
 	"${MKDIR:-mkdir}" -p "${HOME}/logs/installation"

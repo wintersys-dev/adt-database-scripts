@@ -32,64 +32,6 @@ then
 		"${GREP:-grep}" '^#:' "$0" | "${CUT:-cut}" -c 4-
 		exit 0
 	fi
-
 fi
 
-extract_config_value_script="${HOME}/utilities/config/ExtractConfigValue.sh"
-extract_build_style_values_script="${HOME}/utilities/config/ExtractBuildStyleValues.sh"
-nala_wrapper_script="${HOME}/installation/nala_wrapper.sh"
-aptitude_wrapper_script="${HOME}/installation/aptitude_wrapper.sh"
-remove_unattended_upgrades_script="${HOME}/installation/RemoveUnattendedUpgrades.sh"
-enforce_permissions_script="${HOME}/utilities/security/EnforcePermissions.sh"
-
-if [ "${1}" != "" ]
-then
-	buildos="${1}"
-fi
-
-if [ "${buildos}" = "" ]
-then
-	BUILDOS="$("${extract_config_value_script}" 'BUILDOS')"
-else
-	BUILDOS="${buildos}"
-fi
-
-manager=""
-options=""
-tail_options=""
-if [ "$("${extract_build_style_values_script}" "PACKAGEMANAGER" | ${AWK} -F':' '{print $NF}')" = "apt" ]
-then
-	manager="${APT}"
-	options="-o DPkg::Lock::Timeout=60 -qq -o Dpkg::Options::=--force-confold -o Dpkg::Options::=--force-confdef -y --allow-downgrades --allow-remove-essential --allow-change-held-packages"
-elif [ "$("${extract_build_style_values_script}" "PACKAGEMANAGER" | ${AWK} -F':' '{print $NF}')" = "apt-get" ]
-then
-	manager="${APT_GET}"
-	options="-o DPkg::Lock::Timeout=60 -qq -o Dpkg::Options::=--force-confold -o Dpkg::Options::=--force-confdef -y --allow-downgrades --allow-remove-essential --allow-change-held-packages"
-elif [ "$("${extract_build_style_values_script}" "PACKAGEMANAGER" | ${AWK} -F':' '{print $NF}')" = "nala" ]
-then
-	manager="${nala_wrapper_script}"
-	tail_options="-y"
-elif [ "$("${extract_build_style_values_script}" "PACKAGEMANAGER" | ${AWK} -F':' '{print $NF}')" = "aptitude" ]
-then
-	manager="${aptitude_wrapper_script}"
-	options="-y -o Dpkg::Options::='--force-confdef' -o Dpkg::Options::='--force-confold'"
-fi
-
-if [ "${manager}" != "" ]
-then
-	if [ "${BUILDOS}" = "ubuntu" ]
-	then
-		"${remove_unattended_upgrades_script}" "ubuntu"
-		DEBIAN_FRONTEND=noninteractive ${manager} ${options} upgrade ${tail_options}
-	fi
-
-	if [ "${BUILDOS}" = "debian" ]
-	then
-		DEBIAN_FRONTEND=noninteractive ${manager} ${options} upgrade ${tail_options}
-	fi
-fi
-
-SERVER_USER="$(${LS} -d /home/X*X | ${AWK} -F'/' '{print $NF}')"
-"${CHOWN}" -R ${SERVER_USER}:root ${HOME}
-"${CHMOD}" 750 "${enforce_permissions_script}"
-"${enforce_permissions_script}"
+"${BUILD_HOME}/installation/nala_wrapper.sh" upgrade

@@ -42,6 +42,7 @@ MYSQL_GROUP="mysql"
 BUILD_ONLY=0
 CLIENT_ONLY=0
 
+UNIT="/etc/systemd/system/mysql.service"
 TMP="/var/tmp/mysql-install-$$"
 ARCH=""
 BASEDIR="/usr"

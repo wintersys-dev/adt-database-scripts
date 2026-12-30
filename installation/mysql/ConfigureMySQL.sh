@@ -116,6 +116,7 @@ validate_arguments() {
 }
 
 check_environment() {
+
 	[ "$("${ID:-id}" -u)" -eq 0 ] || die "Run as root."
 	[ -x "${MYSQL_BIN}" ] || die "MySQL server binary not found at ${MYSQL_BIN}; run InstallMySQL.sh first."
 	[ -x "${RUN_SERVICE_COMMAND}" ] || die "Missing service helper: ${RUN_SERVICE_COMMAND}"
@@ -128,6 +129,7 @@ check_environment() {
 			;;
 	esac
 	[ -d /usr/local/mysql/lib/plugin ] && BASEDIR="/usr/local/mysql"
+	[ -d /opt/mysql/current/lib/plugin ] && BASEDIR="/opt/mysql/current"
 
 	"${GETENT}" group "${MYSQL_GROUP}" >/dev/null 2>&1 || "${GROUPADD}" --system "${MYSQL_GROUP}"
 	"${ID:-id}" "${MYSQL_USER}" >/dev/null 2>&1 || "${USERADD}" --system --gid "${MYSQL_GROUP}" --home-dir "${DATADIR}" --shell /usr/sbin/nologin "${MYSQL_USER}"

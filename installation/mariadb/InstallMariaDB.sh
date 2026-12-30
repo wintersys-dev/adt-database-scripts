@@ -114,9 +114,10 @@ check_existing_installation() {
 			exit 0
 		elif [ "${CLIENT_ONLY}" -eq 0 ] && [ -x "${MARIADB_BIN}" ]; then
 			log "MariaDB server already installed at ${MARIADB_BIN}; skipping binary install."
-			exit 0
+			exec "${SCRIPT_DIR}/ConfigureMariaDB.sh" "$@"
 		fi
 	fi
+
 	driver_check_existing
 }
 
@@ -151,7 +152,7 @@ trap 'exit 1' HUP INT TERM
 
 validate_arguments "$@"
 check_environment
-check_existing_installation
+check_existing_installation "$@"
 check_dependencies
 prepare_environment
 driver_acquire_software
@@ -162,4 +163,9 @@ if [ "${CLIENT_ONLY}" -eq 0 ]; then
 fi
 
 "${MARIADB_CLIENT_BIN}" --version
+
+if [ "${BUILD_ONLY}" -eq 0 ] && [ "${CLIENT_ONLY}" -eq 0 ]; then
+	"${SCRIPT_DIR}/ConfigureMariaDB.sh" "$@"
+fi
+
 

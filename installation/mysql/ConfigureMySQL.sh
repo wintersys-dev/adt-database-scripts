@@ -207,6 +207,7 @@ apply_permissions() {
 }
 
 activate_services() {
+	"${SYSTEMCTL:-systemctl}" unmask mysql.service >/dev/null 2>&1 || true
 	"${SYSTEMCTL:-systemctl}" daemon-reload
 	"${RUN_SERVICE_COMMAND}" mysql enable || die "Failed to enable mysql service."
 

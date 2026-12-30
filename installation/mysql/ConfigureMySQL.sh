@@ -117,8 +117,17 @@ validate_arguments() {
 
 check_environment() {
 	[ "$("${ID:-id}" -u)" -eq 0 ] || die "Run as root."
-	[ -x "${MYSQL_BIN}" ] || die "MySQL server binary not found at ${MYSQL_BIN}; run InstallMySQLServer.sh first."
+	[ -x "${MYSQL_BIN}" ] || die "MySQL server binary not found at ${MYSQL_BIN}; run InstallMySQL.sh first."
 	[ -x "${RUN_SERVICE_COMMAND}" ] || die "Missing service helper: ${RUN_SERVICE_COMMAND}"
+
+	REAL_MYSQLD="$("${READLINK:-readlink}" -f "${MYSQL_BIN}" 2>/dev/null || "${PRINTF:-printf}" '%s' "${MYSQL_BIN}")"
+	case "${REAL_MYSQLD}" in
+		*/bin/mysqld|*/sbin/mysqld)
+			DETECTED_BASEDIR="$(dirname "$(dirname "${REAL_MYSQLD}")")"
+			[ -d "${DETECTED_BASEDIR}/lib/plugin" ] && BASEDIR="${DETECTED_BASEDIR}"
+			;;
+	esac
+	[ -d /usr/local/mysql/lib/plugin ] && BASEDIR="/usr/local/mysql"
 
 	"${GETENT}" group "${MYSQL_GROUP}" >/dev/null 2>&1 || "${GROUPADD}" --system "${MYSQL_GROUP}"
 	"${ID:-id}" "${MYSQL_USER}" >/dev/null 2>&1 || "${USERADD}" --system --gid "${MYSQL_GROUP}" --home-dir "${DATADIR}" --shell /usr/sbin/nologin "${MYSQL_USER}"

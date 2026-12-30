@@ -55,6 +55,8 @@ CONFIG_DIR="/etc/postgresql"
 CONFIG_FILE="${CONFIG_DIR}/postgresql.conf"
 HBA_FILE="${CONFIG_DIR}/pg_hba.conf"
 SERVICE_NAME="postgresql"
+PG_VERSION="auto"
+TMP="/var/tmp/postgresql-configure-$$"
 
 TOTAL_MB=1024
 CPU_CORES=1

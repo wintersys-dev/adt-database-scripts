@@ -42,6 +42,10 @@ MYSQL_GROUP="mysql"
 SERVER_ID=1
 ROOT_PASSWORD=""
 
+DRIVER_DIR="${DRIVER_DIR:-${SCRIPT_DIR}/drivers}"
+DRIVER="nala"
+UNIT="/etc/systemd/system/mysql.service"
+
 BASEDIR="/usr"
 MYSQL_BIN="/usr/sbin/mysqld"
 CONFIG_FILE="/etc/mysql/my.cnf"
@@ -93,11 +97,11 @@ validate_arguments() {
 			--manifest)      [ "$#" -ge 2 ] || die "Missing manifest"; MANIFEST_FILE="$2"; shift 2 ;;
 			--port)          [ "$#" -ge 2 ] || die "Missing port"; MYSQL_PORT="$2"; shift 2 ;;
 			--bind-address)  [ "$#" -ge 2 ] || die "Missing bind-address"; MYSQL_BIND_ADDRESS="$2"; shift 2 ;;
+			--driver)        [ "$#" -ge 2 ] || die "Missing driver"; DRIVER="$2"; shift 2 ;;
+			--version)       [ "$#" -ge 2 ] || die "Missing value for $1"; shift 2 ;;
 			--datadir)       [ "$#" -ge 2 ] || die "Missing datadir"; DATADIR="$2"; shift 2 ;;
 			--server-id)     [ "$#" -ge 2 ] || die "Missing server-id"; SERVER_ID="$2"; shift 2 ;;
 			--root-password) [ "$#" -ge 2 ] || die "Missing root-password"; ROOT_PASSWORD="$2"; shift 2 ;;
-			--driver|--version)
-			                 [ "$#" -ge 2 ] || die "Missing value for $1"; shift 2 ;;
 			--client-only|--build-only)
 			                 shift 1 ;;
 			-h|--help)       "${GREP:-grep}" '^#:' "$0" | "${CUT:-cut}" -c 4-; exit 0 ;;
@@ -208,6 +212,11 @@ apply_permissions() {
 
 activate_services() {
 	"${SYSTEMCTL:-systemctl}" unmask mysql.service >/dev/null 2>&1 || true
+	DRIVER_FILE="${DRIVER_DIR}/${DRIVER}.sh"
+	if [ -r "${DRIVER_FILE}" ]; then
+		. "${DRIVER_FILE}"
+		driver_register_services
+	fi
 	"${SYSTEMCTL:-systemctl}" daemon-reload
 	"${RUN_SERVICE_COMMAND}" mysql enable || die "Failed to enable mysql service."
 

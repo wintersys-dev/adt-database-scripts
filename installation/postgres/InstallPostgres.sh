@@ -42,6 +42,7 @@ PG_GROUP="postgres"
 BUILD_ONLY=0
 CLIENT_ONLY=0
 
+UNIT="/etc/systemd/system/postgresql.service"
 TMP="/var/tmp/postgresql-install-$$"
 ARCH=""
 PG_BIN_DIR="/usr/bin"

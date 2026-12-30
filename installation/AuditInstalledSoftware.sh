@@ -5,7 +5,7 @@
 #:              and writes exact marker files to ${HOME}/runtime/installedsoftware/.
 #: Author:      Peter Winter
 #: Date:        30/12/2026
-#: Version:     1.1
+#: Version:     1.2
 #:
 #: Usage:       AuditInstalledSoftware.sh [-h|--help]
 ###################################################################################
@@ -47,6 +47,7 @@ mark_installed() {
 	MARKER="$1"
 	[ -n "${MARKER}" ] && "${TOUCH:-touch}" "${MARKER_DIR}/${MARKER}"
 }
+
 # 1. Audit firewall binaries
 if command -v ufw >/dev/null 2>&1 || [ -x /usr/sbin/ufw ]; then
 	mark_installed "InstallUFW.sh"
@@ -61,18 +62,18 @@ if command -v s5cmd >/dev/null 2>&1 || [ -x /usr/local/bin/s5cmd ] || [ -x /usr/
 	mark_installed "InstallS5CMD.sh"
 fi
 
-# 3. Audit MariaDB Server / Client
-if [ -x /usr/sbin/mariadbd ] || [ -x /usr/sbin/mysqld ] || command -v mariadbd >/dev/null 2>&1; then
+# 3. Audit MariaDB vs. Oracle MySQL Server / Client
+# (MariaDB symlinks /usr/sbin/mysqld and /usr/bin/mysql, so check mariadbd/mariadb first)
+if [ -x /usr/sbin/mariadbd ] || command -v mariadbd >/dev/null 2>&1 || [ -x /usr/bin/mariadb ] || command -v mariadb >/dev/null 2>&1; then
 	mark_installed "InstallMariaDB.sh"
-elif [ -x /usr/bin/mariadb ] || command -v mariadb >/dev/null 2>&1; then
-	mark_installed "InstallMariaDB.sh"
+elif [ -x /usr/sbin/mysqld ] || command -v mysqld >/dev/null 2>&1 || [ -x /usr/bin/mysql ] || command -v mysql >/dev/null 2>&1; then
+	mark_installed "InstallMySQLServer.sh"
 fi
 
 # 4. Audit PostgreSQL Server / Client
-if command -v postgres >/dev/null 2>&1 || [ -d /usr/lib/postgresql ]; then
-	mark_installed "InstallPostgreSQL.sh"
-elif command -v psql >/dev/null 2>&1; then
+if command -v postgres >/dev/null 2>&1 || [ -d /usr/lib/postgresql ] || command -v psql >/dev/null 2>&1; then
 	mark_installed "InstallPostgreSQL.sh"
 fi
 
 exit 0
+

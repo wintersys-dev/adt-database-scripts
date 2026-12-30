@@ -72,7 +72,7 @@ fi
 
 # 4. Audit PostgreSQL Server / Client
 if command -v postgres >/dev/null 2>&1 || [ -d /usr/lib/postgresql ] || command -v psql >/dev/null 2>&1; then
-	mark_installed "InstallPostgreSQL.sh"
+	mark_installed "InstallPostgres.sh"
 fi
 
 exit 0

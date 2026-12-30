@@ -64,7 +64,6 @@ fi
 # 3. Audit MariaDB Server / Client
 if [ -x /usr/sbin/mariadbd ] || [ -x /usr/sbin/mysqld ] || command -v mariadbd >/dev/null 2>&1; then
 	mark_installed "InstallMariaDB.sh"
-	mark_installed "InstallDatabase.sh"
 elif [ -x /usr/bin/mariadb ] || command -v mariadb >/dev/null 2>&1; then
 	mark_installed "InstallMariaDB.sh"
 fi
@@ -72,7 +71,6 @@ fi
 # 4. Audit PostgreSQL Server / Client
 if command -v postgres >/dev/null 2>&1 || [ -d /usr/lib/postgresql ]; then
 	mark_installed "InstallPostgreSQL.sh"
-	mark_installed "InstallDatabase.sh"
 elif command -v psql >/dev/null 2>&1; then
 	mark_installed "InstallPostgreSQL.sh"
 fi

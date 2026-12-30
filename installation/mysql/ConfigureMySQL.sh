@@ -1,5 +1,5 @@
 #!/bin/sh
-#: Name:        ConfigureMySQLServer.sh
+#: Name:        ConfigureMySQL.sh
 #: Purpose:     Configure, auto-size, harden, and activate Oracle MySQL Server (runs on cold & snapshot boots).
 #: Author:      Peter Winter
 #: Date:        30/12/2026

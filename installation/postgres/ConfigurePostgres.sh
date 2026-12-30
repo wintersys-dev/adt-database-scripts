@@ -290,6 +290,7 @@ apply_permissions() {
 }
 
 activate_services() {
+	"${SYSTEMCTL:-systemctl}" unmask "${SERVICE_NAME}.service" >/dev/null 2>&1 || true
 	"${SYSTEMCTL:-systemctl}" daemon-reload
 	"${RUN_SERVICE_COMMAND}" "${SERVICE_NAME}" enable || die "Failed to enable ${SERVICE_NAME} service."
 

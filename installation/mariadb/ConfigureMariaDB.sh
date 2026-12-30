@@ -120,10 +120,20 @@ check_environment() {
 	[ -x "${MARIADB_BIN}" ] || die "MariaDB server binary not found at ${MARIADB_BIN}; run InstallMariaDB.sh first."
 	[ -x "${RUN_SERVICE_COMMAND}" ] || die "Missing service helper: ${RUN_SERVICE_COMMAND}"
 
+	REAL_MARIADBD="$("${READLINK:-readlink}" -f "${MARIADB_BIN}" 2>/dev/null || "${PRINTF:-printf}" '%s' "${MARIADB_BIN}")"
+	case "${REAL_MARIADBD}" in
+		*/bin/mariadbd|*/sbin/mariadbd|*/bin/mysqld|*/sbin/mysqld)
+			DETECTED_BASEDIR="$(dirname "$(dirname "${REAL_MARIADBD}")")"
+			[ -d "${DETECTED_BASEDIR}/lib/plugin" ] && BASEDIR="${DETECTED_BASEDIR}"
+			;;
+	esac
+	[ -d /usr/local/mariadb/lib/plugin ] && BASEDIR="/usr/local/mariadb"
+
 	"${GETENT}" group "${MARIADB_GROUP}" >/dev/null 2>&1 || "${GROUPADD}" --system "${MARIADB_GROUP}"
 	"${ID:-id}" "${MARIADB_USER}" >/dev/null 2>&1 || "${USERADD}" --system --gid "${MARIADB_GROUP}" --home-dir "${DATADIR}" --shell /usr/sbin/nologin "${MARIADB_USER}"
 	"${MKDIR:-mkdir}" -p "${DATADIR}" /etc/mysql /etc/mysql/mariadb.conf.d /var/log/mysql /run/mysqld
 }
+
 
 resolve_auto_sizing() {
 	TOTAL_MB="$("${AWK:-awk}" '/^MemTotal:/ {printf "%d", $2 / 1024}' /proc/meminfo 2>/dev/null || true)"

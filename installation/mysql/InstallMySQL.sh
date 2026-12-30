@@ -1,5 +1,5 @@
 #!/bin/sh
-#: Name:        InstallMySQLServer.sh
+#: Name:        InstallMySQL.sh
 #: Purpose:     Modular Oracle MySQL Server/Client binary installer (nala + tarball + source).
 #:              Skips installation cleanly if binaries are already present (Golden Image fast-path).
 #: Author:      Peter Winter

@@ -48,6 +48,8 @@ ARCH=""
 BASEDIR="/usr"
 MYSQL_BIN="/usr/sbin/mysqld"
 MYSQL_CLIENT_BIN="/usr/bin/mysql"
+CONFIG_FILE="/etc/mysql/my.cnf"
+
 
 die() { "${PRINTF:-printf}" "ERROR: %s\n" "$*" >&2; exit 1; }
 log() { "${PRINTF:-printf}" "\n==> %s\n" "$*"; }

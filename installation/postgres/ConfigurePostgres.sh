@@ -44,6 +44,9 @@ PG_GROUP="postgres"
 PG_LOCALE="C.UTF-8"
 POSTGRES_PASSWORD=""
 
+DRIVER_DIR="${DRIVER_DIR:-${SCRIPT_DIR}/drivers}"
+UNIT="/etc/systemd/system/postgresql.service"
+
 POSTGRES_BIN=""
 INITDB_BIN=""
 PSQL_BIN=""
@@ -291,6 +294,11 @@ apply_permissions() {
 
 activate_services() {
 	"${SYSTEMCTL:-systemctl}" unmask "${SERVICE_NAME}.service" >/dev/null 2>&1 || true
+	DRIVER_FILE="${DRIVER_DIR}/${DRIVER}.sh"
+	if [ -r "${DRIVER_FILE}" ]; then
+		. "${DRIVER_FILE}"
+		driver_register_services
+	fi
 	"${SYSTEMCTL:-systemctl}" daemon-reload
 	"${RUN_SERVICE_COMMAND}" "${SERVICE_NAME}" enable || die "Failed to enable ${SERVICE_NAME} service."
 

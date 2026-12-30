@@ -59,10 +59,12 @@ die() { "${PRINTF:-printf}" "ERROR: %s\n" "$*" >&2; exit 1; }
 log() { "${PRINTF:-printf}" "\n==> %s\n" "$*"; }
 cleanup() { [ -n "${TMP:-}" ] && [ -d "${TMP}" ] && "${RM:-rm}" -rf "${TMP}"; }
 
+
 detect_existing_binaries() {
-	EXISTING_POSTGRES="$(command -v postgres 2>/dev/null || "${FIND:-find}" /usr/lib/postgresql /usr/local -maxdepth 3 -type f -name postgres 2>/dev/null | sort -V | tail -n 1 || true)"
-	EXISTING_PSQL="$(command -v psql 2>/dev/null || "${FIND:-find}" /usr/lib/postgresql /usr/local -maxdepth 3 -type f -name psql 2>/dev/null | sort -V | tail -n 1 || true)"
+	EXISTING_POSTGRES="$(command -v postgres 2>/dev/null || "${FIND:-find}" /usr/lib/postgresql /usr/local/pgsql /usr/local -maxdepth 3 -type f -name postgres 2>/dev/null | sort -V | tail -n 1 || true)"
+	EXISTING_PSQL="$(command -v psql 2>/dev/null || "${FIND:-find}" /usr/lib/postgresql /usr/local/pgsql /usr/local -maxdepth 3 -type f -name psql 2>/dev/null | sort -V | tail -n 1 || true)"
 }
+
 
 load_manifest_defaults() {
 	[ -r "${MANIFEST_FILE}" ] || return 0

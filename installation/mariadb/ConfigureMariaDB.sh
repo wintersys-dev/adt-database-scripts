@@ -98,7 +98,7 @@ validate_arguments() {
 			--port)          [ "$#" -ge 2 ] || die "Missing port"; MARIADB_PORT="$2"; shift 2 ;;
 			--bind-address)  [ "$#" -ge 2 ] || die "Missing bind-address"; MARIADB_BIND_ADDRESS="$2"; shift 2 ;;
 			--driver)        [ "$#" -ge 2 ] || die "Missing driver"; DRIVER="$2"; shift 2 ;;
-			--version)       [ "$#" -ge 2 ] || die "Missing value for $1"; shift 2 ;;
+			--version)       [ "$#" -ge 2 ] || die "Missing version"; MARIADB_VERSION="$2"; shift 2 ;;
 			--datadir)       [ "$#" -ge 2 ] || die "Missing datadir"; DATADIR="$2"; shift 2 ;;
 			--server-id)     [ "$#" -ge 2 ] || die "Missing server-id"; SERVER_ID="$2"; shift 2 ;;
 			--root-password) [ "$#" -ge 2 ] || die "Missing root-password"; ROOT_PASSWORD="$2"; shift 2 ;;

@@ -111,11 +111,16 @@ check_environment() {
 
 check_existing_installation() {
 	log "Checking existing installations (mysql, driver: ${DRIVER}, client-only: ${CLIENT_ONLY})"
+
+
 	if [ "${BUILD_ONLY}" -eq 0 ]; then
 		if [ "${CLIENT_ONLY}" -eq 1 ] && [ -x "${MYSQL_CLIENT_BIN}" ]; then
 			log "MySQL client already installed at ${MYSQL_CLIENT_BIN}; skipping binary install."
 			exit 0
 		elif [ "${CLIENT_ONLY}" -eq 0 ] && [ -x "${MYSQL_BIN}" ]; then
+			if "${MYSQL_BIN}" --version 2>/dev/null | "${GREP:-grep}" -qi "MariaDB"; then
+				die "Found MariaDB at ${MYSQL_BIN}, not Oracle MySQL. Boot a MySQL golden snapshot or switch DATABASEINSTALLATIONTYPE to Maria."
+			fi
 			log "MySQL server already installed at ${MYSQL_BIN}; skipping binary install."
 			exec "${SCRIPT_DIR}/ConfigureMySQL.sh" "$@"
 		fi

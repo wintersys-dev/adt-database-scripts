@@ -67,6 +67,7 @@ install_log_optional="${HOME}/logs/installation/optional_install-$("${DATE:-date
 if [ -f /etc/wintersys-golden-image ]; then
 	"${PRINTF:-printf}" "GOLDEN IMAGE DETECTED (/etc/wintersys-golden-image): Fast-tracking base software setup (%s)\n" "${install_log}"
 	"${HOME}/services/datastore/InitialiseDatastoreSettings.sh" >>"${install_log}" 2>&1
+	"${HOME}/installation/InstallOptionalSoftware.sh" >>"${install_log_optional}" 2>&1
 	exit 0
 fi
 

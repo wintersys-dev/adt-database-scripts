@@ -34,4 +34,4 @@ then
 	fi
 fi
 
-"${BUILD_HOME}/installation/nala_wrapper.sh" update
+"${HOME}/installation/nala_wrapper.sh" update

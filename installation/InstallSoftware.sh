@@ -18,7 +18,7 @@
 # MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 # GNU General Public License for more details.
 # You should have received a copy of the GNU General Public License
-# along with The Agile Deployment Toolkit.  If not, see <http://gnu.org>.
+# along with The Wintersys Agile Deployment Toolkit.  If not, see <http://gnu.org>.
 ###################################################################################
 set -eu
 
@@ -90,3 +90,4 @@ fi
 "${HOME}/services/datastore/InitialiseDatastoreSettings.sh" >>"${install_log}" 2>&1
 "${HOME}/installation/InstallBaseSoftwarePackages.sh" >>"${install_log}" 2>&1
 "${HOME}/installation/InstallOptionalSoftware.sh" >>"${install_log_optional}" 2>&1
+

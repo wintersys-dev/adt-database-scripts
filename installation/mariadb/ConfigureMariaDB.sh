@@ -208,6 +208,7 @@ apply_permissions() {
 }
 
 activate_services() {
+	"${SYSTEMCTL:-systemctl}" unmask mariadb.service >/dev/null 2>&1 || true
 	"${SYSTEMCTL:-systemctl}" daemon-reload
 	"${RUN_SERVICE_COMMAND}" mariadb enable || die "Failed to enable mariadb service."
 

@@ -32,61 +32,6 @@ then
 		"${GREP:-grep}" '^#:' "$0" | "${CUT:-cut}" -c 4-
 		exit 0
 	fi
-
 fi
 
-extract_config_value_script="${HOME}/utilities/config/ExtractConfigValue.sh"
-extract_build_style_values_script="${HOME}/utilities/config/ExtractBuildStyleValues.sh"
-nala_wrapper_script="${HOME}/installation/nala_wrapper.sh"
-aptitude_wrapper_script="${HOME}/installation/aptitude_wrapper.sh"
-remove_unattended_upgrades_script="${HOME}/installation/RemoveUnattendedUpgrades.sh"
-
-if [ "${1}" != "" ]
-then
-	buildos="${1}"
-fi
-
-if [ "${buildos}" = "" ]
-then
-	BUILDOS="$("${extract_config_value_script}" 'BUILDOS')"
-else
-	BUILDOS="${buildos}"
-fi
-
-manager=""
-options=""
-tail_options=""
-if [ "$("${extract_build_style_values_script}" "PACKAGEMANAGER" | ${AWK} -F':' '{print $NF}')" = "apt" ]
-then
-	manager="${APT}"
-	options="-o DPkg::Lock::Timeout=-1 -o Dpkg::Use-Pty=0 -qq -y"
-elif [ "$("${extract_build_style_values_script}" "PACKAGEMANAGER" | ${AWK} -F':' '{print $NF}')" = "apt-get" ]
-then
-	manager="${APT_GET}"
-	options="-o DPkg::Lock::Timeout=-1 -o Dpkg::Use-Pty=0 -qq -y"
-elif [ "$("${extract_build_style_values_script}" "PACKAGEMANAGER" | ${AWK} -F':' '{print $NF}')" = "nala" ]
-then
-	manager="${nala_wrapper_script}"
-	tail_options="-y"
-elif [ "$("${extract_build_style_values_script}" "PACKAGEMANAGER" | ${AWK} -F':' '{print $NF}')" = "aptitude" ]
-then
-	manager="${aptitude_wrapper_script}"
-	options="-y -o Dpkg::Options::='--force-confdef' -o Dpkg::Options::='--force-confold'"
-fi
-
-export DEBIAN_FRONTEND=noninteractive
-update_command="${manager} ${options} update "
-
-if [ "${manager}" != "" ]
-then
-	if [ "${BUILDOS}" = "ubuntu" ]
-	then
-		"${remove_unattended_upgrades_script}" "ubuntu"
-		eval ${update_command}
-	fi
-
-	if [ "${BUILDOS}" = "debian" ]
-	then
-		eval ${update_command}
-	fi
-fi
+"${BUILD_HOME}/installation/nala_wrapper.sh" update

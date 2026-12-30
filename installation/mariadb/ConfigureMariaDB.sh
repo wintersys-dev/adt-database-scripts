@@ -128,6 +128,8 @@ check_environment() {
 			;;
 	esac
 	[ -d /usr/local/mariadb/lib/plugin ] && BASEDIR="/usr/local/mariadb"
+	[ -d /opt/mariadb/current/lib/plugin ] && BASEDIR="/opt/mariadb/current"
+
 
 	"${GETENT}" group "${MARIADB_GROUP}" >/dev/null 2>&1 || "${GROUPADD}" --system "${MARIADB_GROUP}"
 	"${ID:-id}" "${MARIADB_USER}" >/dev/null 2>&1 || "${USERADD}" --system --gid "${MARIADB_GROUP}" --home-dir "${DATADIR}" --shell /usr/sbin/nologin "${MARIADB_USER}"

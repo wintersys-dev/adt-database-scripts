@@ -140,10 +140,12 @@ validate_arguments() {
 }
 
 resolve_postgres_paths() {
-	POSTGRES_BIN="$(command -v postgres 2>/dev/null || "${FIND:-find}" /usr/lib/postgresql /usr/local -maxdepth 3 -type f -name postgres 2>/dev/null | sort -V | tail -n 1 || true)"
+	POSTGRES_BIN="$(command -v postgres 2>/dev/null || "${FIND:-find}" /usr/lib/postgresql /usr/local/pgsql /usr/local -maxdepth 3 -type f -name postgres 2>/dev/null | sort -V | tail -n 1 || true)"
 	[ -n "${POSTGRES_BIN}" ] && [ -x "${POSTGRES_BIN}" ] || die "PostgreSQL server binary not found; run InstallPostgres.sh first."
 
-	PG_BIN_DIR="$(dirname "${POSTGRES_BIN}")"
+	REAL_POSTGRES="$("${READLINK:-readlink}" -f "${POSTGRES_BIN}" 2>/dev/null || "${PRINTF:-printf}" '%s' "${POSTGRES_BIN}")"
+	PG_BIN_DIR="$(dirname "${REAL_POSTGRES}")"
+
 	INITDB_BIN="${PG_BIN_DIR}/initdb"
 	[ -x "${INITDB_BIN}" ] || INITDB_BIN="$(command -v initdb 2>/dev/null || true)"
 	[ -n "${INITDB_BIN}" ] && [ -x "${INITDB_BIN}" ] || die "Missing initdb binary."
@@ -160,6 +162,7 @@ resolve_postgres_paths() {
 		[ -d "/var/lib/postgresql/${INSTALLED_MAJOR}/main" ] && [ "${DATADIR}" = "/var/lib/postgresql/data" ] && DATADIR="/var/lib/postgresql/${INSTALLED_MAJOR}/main"
 	fi
 }
+
 
 check_environment() {
 	[ "$("${ID:-id}" -u)" -eq 0 ] || die "Run as root."

@@ -39,7 +39,7 @@ then
 	exit 0
 fi
 
-audit_script="${HOME}/utilities/processing/AuditInstalledSoftware.sh"
+audit_script="${HOME}/installation/AuditInstalledSoftware.sh"
 on_exit() {
 	if [ -x "${audit_script}" ]; then
 		"${audit_script}" >/dev/null 2>&1 || true

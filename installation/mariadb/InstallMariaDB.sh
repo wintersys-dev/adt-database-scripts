@@ -48,6 +48,7 @@ ARCH=""
 BASEDIR="/usr"
 MARIADB_BIN="/usr/sbin/mariadbd"
 MARIADB_CLIENT_BIN="/usr/bin/mariadb"
+CONFIG_FILE="/etc/mysql/my.cnf"
 
 die() { "${PRINTF:-printf}" "ERROR: %s\n" "$*" >&2; exit 1; }
 log() { "${PRINTF:-printf}" "\n==> %s\n" "$*"; }

@@ -96,7 +96,6 @@ validate_arguments() {
 
 	case "${DRIVER}" in *[!a-zA-Z0-9_-]*|"") die "Invalid driver: ${DRIVER}" ;; esac
 }
-
 check_environment() {
 	[ "$("${ID:-id}" -u)" -eq 0 ] || die "Run as root."
 	ARCH="$("${UNAME}" -m)"
@@ -163,3 +162,4 @@ if [ "${CLIENT_ONLY}" -eq 0 ]; then
 fi
 
 "${MARIADB_CLIENT_BIN}" --version
+

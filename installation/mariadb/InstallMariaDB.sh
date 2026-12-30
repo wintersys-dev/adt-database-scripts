@@ -110,15 +110,23 @@ check_environment() {
 
 check_existing_installation() {
 	log "Checking existing installations (mariadb, driver: ${DRIVER}, client-only: ${CLIENT_ONLY})"
-	if [ "${BUILD_ONLY}" -eq 0 ]; then
+
+		if [ "${BUILD_ONLY}" -eq 0 ]; then
 		if [ "${CLIENT_ONLY}" -eq 1 ] && [ -x "${MARIADB_CLIENT_BIN}" ]; then
+			if ! "${MARIADB_CLIENT_BIN}" --version 2>/dev/null | "${GREP:-grep}" -qi "MariaDB"; then
+				die "Found non-MariaDB client at ${MARIADB_CLIENT_BIN}. Boot a MariaDB golden snapshot or switch DATABASEINSTALLATIONTYPE."
+			fi
 			log "MariaDB client already installed at ${MARIADB_CLIENT_BIN}; skipping binary install."
 			exit 0
 		elif [ "${CLIENT_ONLY}" -eq 0 ] && [ -x "${MARIADB_BIN}" ]; then
+			if ! "${MARIADB_BIN}" --version 2>/dev/null | "${GREP:-grep}" -qi "MariaDB"; then
+				die "Found non-MariaDB server at ${MARIADB_BIN}. Boot a MariaDB golden snapshot or switch DATABASEINSTALLATIONTYPE."
+			fi
 			log "MariaDB server already installed at ${MARIADB_BIN}; skipping binary install."
 			exec "${SCRIPT_DIR}/ConfigureMariaDB.sh" "$@"
 		fi
 	fi
+
 
 	driver_check_existing
 }

@@ -53,6 +53,7 @@ CONFIG_DIR="/etc/postgresql"
 CONFIG_FILE="${CONFIG_DIR}/postgresql.conf"
 HBA_FILE="${CONFIG_DIR}/pg_hba.conf"
 SERVICE_NAME="postgresql"
+INSTALLED_MAJOR=""
 
 die() { "${PRINTF:-printf}" "ERROR: %s\n" "$*" >&2; exit 1; }
 log() { "${PRINTF:-printf}" "\n==> %s\n" "$*"; }

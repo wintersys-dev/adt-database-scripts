@@ -114,7 +114,7 @@ check_existing_installation() {
 			exit 0
 		elif [ "${CLIENT_ONLY}" -eq 0 ] && [ -x "${MYSQL_BIN}" ]; then
 			log "MySQL server already installed at ${MYSQL_BIN}; skipping binary install."
-			exec "${SCRIPT_DIR}/ConfigureMySQLServer.sh" "$@"
+			exec "${SCRIPT_DIR}/ConfigureMySQL.sh" "$@"
 		fi
 	fi
 
@@ -167,5 +167,5 @@ fi
 "${MYSQL_CLIENT_BIN}" --version
 
 if [ "${BUILD_ONLY}" -eq 0 ] && [ "${CLIENT_ONLY}" -eq 0 ]; then
-	"${SCRIPT_DIR}/ConfigureMySQLServer.sh" "$@"
+	"${SCRIPT_DIR}/ConfigureMySQL.sh" "$@"
 fi

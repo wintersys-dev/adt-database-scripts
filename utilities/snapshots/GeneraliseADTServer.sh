@@ -209,7 +209,7 @@ UNLOCKED_ACCOUNTS="$("${AWK:-awk}" -F: '$2 !~ /^(\*|!)/ {print $1}' /etc/shadow 
 LEFTOVER_WEBROOT="$("${FIND:-find}" /var/www/html -mindepth 1 -maxdepth 1 2>/dev/null || true)"
 [ -z "${LEFTOVER_WEBROOT}" ] || die "SECURITY AUDIT FAILED: /var/www/html is not empty: ${LEFTOVER_WEBROOT}"
 
-LEFTOVER_KEYS="$("${FIND:-find}" / -xdev \( -name 'authorized_keys' -o -name 'authorized_keys2' -o -name '.s3cfg' -o -name 'ssh_host_*' -o \( -name '*.pem' -path '/etc/letsencrypt/*' \) \) 2>/dev/null || true)"
+LEFTOVER_KEYS="$("${FIND:-find}" / -xdev ! -path '/usr/lib/python3/dist-packages/fail2ban/tests/*' \( -name 'authorized_keys' -o -name 'authorized_keys2' -o -name '.s3cfg' -o -name '.htpasswd' -o -name 'ssh_host_*' -o \( -name '*.pem' -path '/etc/letsencrypt/*' \) \) 2>/dev/null || true)"
 [ -z "${LEFTOVER_KEYS}" ] || die "SECURITY AUDIT FAILED: Sensitive key/credential files remain: ${LEFTOVER_KEYS}"
 
 LEFTOVER_DAT="$("${FIND:-find}" /root /home /tmp /var/tmp -maxdepth 3 -name '*.dat' 2>/dev/null || true)"
